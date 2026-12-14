@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# PyCharm
+.idea/
+
+# Local databases and household data
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Diagnostic logs
+logs/
+*.log
+
+# Secrets and API keys
+.env
+.env.*
+!.env.example
