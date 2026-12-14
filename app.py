@@ -20,6 +20,17 @@ def inventory():
         history = session.scalars(select(Transaction).options(selectinload(Transaction.batch)).order_by(Transaction.id.desc()).limit(15)).all()
         return render_template('inventory.html', products=products, history=history)
 
+@app.get('/compact')
+def compact_inventory():
+    with SessionLocal() as session:
+        rows = session.execute(
+            select(Product.name, Batch)
+            .join(Batch, Batch.product_id == Product.id)
+            .where((Batch.quantity > 0) | Batch.quantity.is_(None))
+            .order_by(Product.name, Batch.expiry_date, Batch.id)
+        ).all()
+        return render_template('compact.html', rows=rows)
+
 @app.post('/adjust/<int:batch_id>')
 def adjust(batch_id):
     operations = {'consume': consume_stock, 'discard': discard_stock, 'correct': correct_stock}
@@ -39,9 +50,12 @@ def add():
         quantity = float(request.form['quantity'])
         unit = request.form['unit']
         state = parse_opened()
+        storage = request.form.get('storage_location') or None
+        if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
+            raise ValueError('Select a valid storage location.')
         add_stock(int(request.form['product_id']), quantity, unit,
                   acquired_on=date.today(), expiry_date=date.fromisoformat(expiry) if expiry else None,
-                  note=request.form.get('note') or None, is_opened=state[0], opened_on=state[1])
+                  storage_location=storage, note=request.form.get('note') or None, is_opened=state[0], opened_on=state[1])
         flash('New batch added.', 'success')
     except Exception as exc:
         logger.exception('Stock addition failed')

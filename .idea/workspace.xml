@@ -4,17 +4,12 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Implemented first phone application. Confirmed that functionality works">
-      <change afterPath="$PROJECT_DIR$/migrate_v03.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/migrate_v031.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Updated backend to move all transaction functions into erp inventory and out of flask">
+      <change afterPath="$PROJECT_DIR$/templates/compact.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/inventory.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/models.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/static/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/static/style.css" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/inventory.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inventory.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -53,17 +48,20 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/tests",
+    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP",
     "settings.editor.selected.configurable": "terminal"
   }
 }]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
     </key>
   </component>
   <component name="SharedIndexes">
@@ -113,7 +111,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797216853878</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="Updated backend to move all transaction functions into erp inventory and out of flask">
+      <option name="closed" value="true" />
+      <created>1797220344775</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1797220344775</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -121,6 +127,7 @@
     <MESSAGE value="Added quantity functionality" />
     <MESSAGE value="Working db with transactions implemented and minimum tests inplace" />
     <MESSAGE value="Implemented first phone application. Confirmed that functionality works" />
-    <option name="LAST_COMMIT_MESSAGE" value="Implemented first phone application. Confirmed that functionality works" />
+    <MESSAGE value="Updated backend to move all transaction functions into erp inventory and out of flask" />
+    <option name="LAST_COMMIT_MESSAGE" value="Updated backend to move all transaction functions into erp inventory and out of flask" />
   </component>
 </project>
