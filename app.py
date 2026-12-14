@@ -1,10 +1,11 @@
 import os
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, flash
-from sqlalchemy import select
+from sqlalchemy import select, inspect
 from sqlalchemy.orm import selectinload
 from erp.database import Base, engine, SessionLocal
-from erp.models import Product, Transaction
+from erp.models import Product, Batch, Transaction, TransactionType
+from erp.inventory import create_product_with_stock, set_package_status
 from erp.inventory import add_stock, consume_stock, discard_stock, correct_stock
 from erp.logging_config import setup_logging
 
@@ -35,13 +36,68 @@ def adjust(batch_id):
 def add():
     try:
         expiry = request.form.get('expiry_date')
-        add_stock(int(request.form['product_id']), float(request.form['quantity']), request.form['unit'], acquired_on=date.today(), expiry_date=date.fromisoformat(expiry) if expiry else None, note=request.form.get('note') or None)
+        quantity = float(request.form['quantity'])
+        unit = request.form['unit']
+        state = parse_opened()
+        add_stock(int(request.form['product_id']), quantity, unit,
+                  acquired_on=date.today(), expiry_date=date.fromisoformat(expiry) if expiry else None,
+                  note=request.form.get('note') or None, is_opened=state[0], opened_on=state[1])
         flash('New batch added.', 'success')
     except Exception as exc:
         logger.exception('Stock addition failed')
         flash(str(exc) if isinstance(exc, ValueError) else 'Addition failed. See application log.', 'error')
     return redirect(url_for('inventory'))
 
+@app.post('/add-product')
+def add_product():
+    try:
+        name = ' '.join(request.form.get('name', '').split())
+        if not name or len(name) > 200:
+            raise ValueError('Enter a product name (1–200 characters).')
+        quantity = float(request.form.get('quantity', ''))
+        unit = request.form['unit']
+        storage = request.form.get('storage_location') or None
+        if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
+            raise ValueError('Select a valid storage location.')
+        expiry = request.form.get('expiry_date')
+        state = parse_opened()
+        create_product_with_stock(name, quantity, unit, acquired_on=date.today(),
+                                  expiry_date=date.fromisoformat(expiry) if expiry else None,
+                                  storage_location=storage, is_opened=state[0], opened_on=state[1])
+        flash(f'{name} added to inventory.', 'success')
+    except Exception as exc:
+        logger.exception('Product creation failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Product creation failed. See application log.', 'error')
+    return redirect(url_for('inventory'))
+
+def parse_opened():
+    value = request.form.get('is_opened', '')
+    if value not in ('', '0', '1'):
+        raise ValueError('Invalid opened status.')
+    opened_on = request.form.get('opened_on')
+    opened_on = date.fromisoformat(opened_on) if opened_on else None
+    if opened_on and (value != '1' or opened_on > date.today()):
+        raise ValueError('Opening date requires opened status and cannot be in the future.')
+    return (value == "1" if value else None, opened_on)
+
+
+@app.post('/opened/<int:batch_id>')
+def opened(batch_id):
+    try:
+        state = parse_opened()
+        set_package_status(batch_id, *state)
+        flash('Opened status updated.', 'success')
+    except Exception as exc:
+        logger.exception('Opened status update failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Update failed.', 'error')
+    return redirect(url_for('inventory'))
+
+
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        missing = set(table.columns.keys()) - {c['name'] for c in inspector.get_columns(table.name)}
+        if missing:
+            raise RuntimeError(f"Missing columns in {table.name}: {missing}. Run python migrate_v031.py first.")
     app.run(host='0.0.0.0', port=5000, debug=False, threaded=False)

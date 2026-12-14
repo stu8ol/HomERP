@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from enum import Enum
 
-from sqlalchemy import ForeignKey, String, Float, Date, DateTime
+from sqlalchemy import ForeignKey, String, Float, Date, DateTime, Boolean, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from erp.database import Base
@@ -43,6 +43,8 @@ class Product(Base):
 
     density_g_ml: Mapped[float | None] = mapped_column(Float)
     density_uncertainty_g_ml: Mapped[float | None] = mapped_column(Float)
+
+    opened_shelf_life_days: Mapped[float | None] = mapped_column(Float)
 
     # Storage properties
     default_storage: Mapped[str | None] = mapped_column(String(50))
@@ -86,6 +88,9 @@ class Batch(Base):
     expiry_uncertainty_days: Mapped[float | None] = mapped_column(Float)
     expiry_type: Mapped[str | None] = mapped_column(String(30))
 
+    is_opened: Mapped[bool | None] = mapped_column(Boolean)
+    opened_on: Mapped[date | None] = mapped_column(Date)
+
     # Storage
     storage_location: Mapped[str | None] = mapped_column(String(50))
 
@@ -122,6 +127,8 @@ class TransactionType(str, Enum):
     CONSUME = "consume"
     DISCARD = "discard"
     CORRECT = "correct"
+    OPEN = "open"
+    PACKAGE_STATUS = "package_status"
 
 
 class Transaction(Base):
@@ -145,6 +152,9 @@ class Transaction(Base):
     quantity_delta: Mapped[float | None] = mapped_column(Float)
 
     quantity_unit: Mapped[str] = mapped_column(String(20))
+
+    state_before: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    state_after: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
     mass_before_g: Mapped[float | None] = mapped_column(Float)
     mass_after_g: Mapped[float | None] = mapped_column(Float)

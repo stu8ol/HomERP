@@ -185,3 +185,39 @@ def test_invalid_inventory_dimension(db, unit):
     with pytest.raises(ValueError):
         inventory.add_stock(1, 2, unit)
     assert counts(db) == (0, 0)
+
+
+def test_package_history(db):
+    from datetime import date
+    bid = inventory.add_stock(1, 2, 'item', is_opened=False)
+    assert inventory.set_package_status(bid, True, date.today())
+    assert not inventory.set_package_status(bid, True, date.today())
+    a, t = history(db, bid)
+    assert a.state_before is None and a.state_after['is_opened'] is False
+    assert t.transaction_type == 'open' and t.quantity_delta == 0
+    assert t.state_before['is_opened'] is False
+    assert t.state_after['opened_on'] == date.today().isoformat()
+    inventory.consume_stock(bid, 1, 'item')
+    assert history(db, bid)[-1].state_before == t.state_after
+    assert inventory.set_package_status(bid, None)
+    assert history(db, bid)[-1].transaction_type == 'package_status'
+
+
+def test_atomic_product_creation(db):
+    bid = inventory.create_product_with_stock('  White   grapes ', 200, 'g', is_opened=True)
+    with db() as session:
+        assert session.get(Batch, bid).product.name == 'White grapes'
+    with pytest.raises(ValueError):
+        inventory.create_product_with_stock('white grapes', 100, 'g')
+    with pytest.raises(ValueError):
+        inventory.create_product_with_stock('Invalid product', 0, 'g')
+    with db() as session:
+        assert session.scalar(select(Product).where(Product.name == 'Invalid product')) is None
+    assert counts(db) == (1, 1)
+
+
+def test_invalid_package_date(db):
+    from datetime import date
+    with pytest.raises(ValueError):
+        inventory.add_stock(1, 2, 'item', is_opened=False, opened_on=date.today())
+    assert counts(db) == (0, 0)
