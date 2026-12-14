@@ -1,0 +1,167 @@
+from datetime import date, datetime, timezone
+from enum import Enum
+
+from sqlalchemy import ForeignKey, String, Float, Date, DateTime
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from erp.database import Base
+
+
+class PhysicalType(str, Enum):
+    LIQUID = "liquid"
+    POWDER = "powder"
+    ITEM = "item"
+    BULK = "bulk"
+
+
+class Unit(str, Enum):
+    GRAM = "g"
+    MILLILITRE = "ml"
+    ITEM = "item"
+    PORTION = "portion"
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+class Product(Base):
+    __tablename__ = "products"
+
+    # Identity
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(
+        String(200), unique=True, nullable=False
+    )
+
+    # Classification
+    physical_type: Mapped[str | None] = mapped_column(String(20))
+    preferred_unit: Mapped[str | None] = mapped_column(String(20))
+
+    # Conversion properties
+    unit_mass_g: Mapped[float | None] = mapped_column(Float)
+    unit_mass_uncertainty_g: Mapped[float | None] = mapped_column(Float)
+
+    density_g_ml: Mapped[float | None] = mapped_column(Float)
+    density_uncertainty_g_ml: Mapped[float | None] = mapped_column(Float)
+
+    # Storage properties
+    default_storage: Mapped[str | None] = mapped_column(String(50))
+    shelf_life_days: Mapped[float | None] = mapped_column(Float)
+    shelf_life_uncertainty_days: Mapped[float | None] = mapped_column(Float)
+
+    # Metadata
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now
+    )
+
+    # Relationships
+    batches: Mapped[list["Batch"]] = relationship(
+        back_populates="product"
+    )
+
+    def __repr__(self):
+        return f"Product(id={self.id}, name={self.name!r})"
+
+class Batch(Base):
+    __tablename__ = "batches"
+
+    # Identity
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id"), nullable=False
+    )
+
+    # Quantity in the batch's native base unit
+    quantity: Mapped[float | None] = mapped_column(Float)
+    quantity_unit: Mapped[str] = mapped_column(String(20))
+    quantity_uncertainty: Mapped[float | None] = mapped_column(Float)
+
+    # Normalised mass estimate
+    mass_g: Mapped[float | None] = mapped_column(Float)
+    mass_uncertainty_g: Mapped[float | None] = mapped_column(Float)
+
+    # Dates and shelf life
+    acquired_on: Mapped[date | None] = mapped_column(Date)
+    expiry_date: Mapped[date | None] = mapped_column(Date)
+    expiry_uncertainty_days: Mapped[float | None] = mapped_column(Float)
+    expiry_type: Mapped[str | None] = mapped_column(String(30))
+
+    # Storage
+    storage_location: Mapped[str | None] = mapped_column(String(50))
+
+    # Information provenance
+    quantity_source: Mapped[str | None] = mapped_column(String(50))
+    expiry_source: Mapped[str | None] = mapped_column(String(50))
+
+    # Metadata
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now, onupdate=utc_now
+    )
+
+    # Relationships
+    product: Mapped["Product"] = relationship(
+        back_populates="batches"
+    )
+
+    transactions: Mapped[list["Transaction"]] = relationship(
+        back_populates="batch"
+    )
+
+    def __repr__(self):
+        return (
+            f"Batch(id={self.id}, "
+            f"product_id={self.product_id}, "
+            f"quantity={self.quantity} {self.quantity_unit})"
+        )
+
+class TransactionType(str, Enum):
+    ADD = "add"
+    CONSUME = "consume"
+    DISCARD = "discard"
+    CORRECT = "correct"
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("batches.id"),
+        nullable=False,
+        index=True
+    )
+
+    transaction_type: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False
+    )
+
+    quantity_before: Mapped[float | None] = mapped_column(Float)
+    quantity_after: Mapped[float | None] = mapped_column(Float)
+    quantity_delta: Mapped[float | None] = mapped_column(Float)
+
+    quantity_unit: Mapped[str] = mapped_column(String(20))
+
+    mass_before_g: Mapped[float | None] = mapped_column(Float)
+    mass_after_g: Mapped[float | None] = mapped_column(Float)
+
+    source: Mapped[str] = mapped_column(
+        String(50),
+        default="manual"
+    )
+
+    note: Mapped[str | None] = mapped_column(String(500))
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now
+    )
+
+    batch: Mapped["Batch"] = relationship(
+        back_populates="transactions"
+    )
+

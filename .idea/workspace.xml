@@ -4,18 +4,16 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/HomERP.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/profiles_settings.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/database.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/logging_config.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Added quantity functionality">
+      <change afterPath="$PROJECT_DIR$/erp/inventory.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/inventory_manual.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/seed_inventory.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_inventory.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -26,11 +24,15 @@
     <option name="RECENT_TEMPLATES">
       <list>
         <option value="Python Script" />
+        <option value="Jupyter Notebook" />
       </list>
     </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GithubDefaultAccount">
+    <option name="defaultAccountId" value="a5dea214-c8f5-4524-949f-001805f078f8" />
   </component>
   <component name="ProjectColorInfo"><![CDATA[{
   "associatedIndex": 6
@@ -43,13 +45,23 @@
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
     "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python tests.Python tests in test_inventory_manual.py.executor": "Run",
+    "Python.inventory_manual.executor": "Run",
     "Python.main.executor": "Run",
+    "Python.seed_inventory.executor": "Run",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "git-widget-placeholder": "master",
+    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/tests",
     "settings.editor.selected.configurable": "terminal"
   }
 }]]></component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
+    </key>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
@@ -65,6 +77,28 @@
       <option name="presentableId" value="Default" />
       <updated>1797206596242</updated>
     </task>
+    <task id="LOCAL-00001" summary="Created db and logging">
+      <option name="closed" value="true" />
+      <created>1797210807940</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1797210807940</updated>
+    </task>
+    <task id="LOCAL-00002" summary="Added quantity functionality">
+      <option name="closed" value="true" />
+      <created>1797211938248</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1797211938248</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Created db and logging" />
+    <MESSAGE value="Added quantity functionality" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added quantity functionality" />
   </component>
 </project>

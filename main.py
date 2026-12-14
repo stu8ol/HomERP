@@ -3,6 +3,9 @@ from sqlalchemy import text
 
 from erp.database import engine, DATABASE_PATH
 from erp.logging_config import setup_logging
+from erp.database import Base
+from erp.models import Product, Batch
+from erp.inventory import print_inventory
 
 
 logger = setup_logging()
@@ -26,6 +29,11 @@ def main():
         raise
 
     logger.info("HomERP finished")
+
+    Base.metadata.create_all(bind=engine)
+    logger.info("Database tables initialised")
+
+    print_inventory()
 
 
 if __name__ == "__main__":
