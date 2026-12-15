@@ -219,3 +219,12 @@ class ProductAlias(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     product: Mapped['Product'] = relationship()
+
+
+class ProductReview(Base):
+    __tablename__ = 'product_reviews'
+    product_id: Mapped[int] = mapped_column(ForeignKey('products.id'), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    suggestions: Mapped[dict] = mapped_column(JSON)
+    applied: Mapped[dict] = mapped_column(JSON)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)

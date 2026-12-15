@@ -161,6 +161,15 @@ def edit_recipe(recipe_id):
 @app.get('/recipes/<int:recipe_id>/cook')
 def cook_page(recipe_id):
     recipe=get_recipe(recipe_id)
+    from dotenv import load_dotenv
+    from erp.database import PROJECT_ROOT
+    load_dotenv(PROJECT_ROOT / '.env')
+    if os.getenv('HOMERP_AUTO_REVIEW','0') == '1':
+        try:
+            from erp.review import review_inventory
+            review_inventory()
+        except Exception:
+            logger.exception('Inventory enrichment failed; continuing with existing properties')
     return render_template('cook.html',recipe=recipe,recipe_id=recipe_id,products=catalogue(),matches=match_ingredients(recipe['ingredients']),token=str(uuid.uuid4()))
 
 @app.post('/cook/alias')
@@ -173,8 +182,9 @@ def cook_alias():
 @app.post('/cook/convert')
 def cook_convert():
     try:
-        d=request.get_json(); return jsonify(quantity=float(Q(float(d['quantity']),d['from']).to(d['to']).magnitude))
-    except Exception: return jsonify(error='Units incompatible; enter actual batch quantity manually'),400
+        from erp.conversions import convert_for_batch
+        d=request.get_json(); return jsonify(convert_for_batch(d['quantity'],d['from'],d['batch_id']))
+    except Exception as exc: return jsonify(error=str(exc)),400
 
 @app.post('/recipes/<int:recipe_id>/cook/commit')
 def cook_commit(recipe_id):
