@@ -198,83 +198,76 @@ def _change_stock(
     note=None
 ):
 
-    quantity = _validate_quantity(quantity)
-
     with SessionLocal.begin() as session:
+        return change_stock_in_session(session, batch_id, quantity, unit, transaction_type, source, note)
 
-        batch = session.get(Batch, batch_id)
 
-        if batch is None:
-            raise ValueError(f"Unknown batch {batch_id}")
+def change_stock_in_session(session, batch_id, quantity, unit, transaction_type, source="manual", note=None):
+    quantity = _validate_quantity(quantity)
+    batch = session.get(Batch, batch_id)
 
-        state_before = _batch_state(batch)
-        before = batch.quantity
-        mass_before = batch.mass_g
+    if batch is None:
+        raise ValueError(f"Unknown batch {batch_id}")
 
-        converted = float(
-            Q(quantity, unit)
-            .to(batch.quantity_unit)
-            .magnitude
-        )
+    state_before = _batch_state(batch)
+    before = batch.quantity
+    mass_before = batch.mass_g
 
-        if transaction_type == TransactionType.CORRECT:
-            after = converted
-
-        else:
-            if before is None:
-                raise ValueError("Current quantity is unknown")
-
-            if converted == 0:
-                raise ValueError("Removal must be positive")
-
-            if converted > before:
-                raise ValueError("Insufficient stock")
-
-            after = before - converted
-
-        batch.quantity = after
-        batch.quantity_source = source
-
-        if after == 0:
-            batch.mass_g = 0
-
-        elif (
-            before is not None
-            and before > 0
-            and mass_before is not None
-        ):
-            batch.mass_g = mass_before * after / before
-
-        else:
-            batch.mass_g = _estimate_mass(
-                batch.product,
-                after,
-                batch.quantity_unit
-            )
-
-        # Previous uncertainties may no longer be valid
-        batch.quantity_uncertainty = None
-        batch.mass_uncertainty_g = None
-
-        _record_transaction(
-            session,
-            batch,
-            transaction_type,
-            before,
-            mass_before,
-            source,
-            note,
-            state_before
-        )
-
-    logger.info(
-        "%s batch %s: %s -> %s",
-        transaction_type.value,
-        batch_id,
-        before,
-        after
+    converted = float(
+        Q(quantity, unit)
+        .to(batch.quantity_unit)
+        .magnitude
     )
 
+    if transaction_type == TransactionType.CORRECT:
+        after = converted
+
+    else:
+        if before is None:
+            raise ValueError("Current quantity is unknown")
+
+        if converted == 0:
+            raise ValueError("Removal must be positive")
+
+        if converted > before:
+            raise ValueError("Insufficient stock")
+
+        after = before - converted
+
+    batch.quantity = after
+    batch.quantity_source = source
+
+    if after == 0:
+        batch.mass_g = 0
+
+    elif (
+        before is not None
+        and before > 0
+        and mass_before is not None
+    ):
+        batch.mass_g = mass_before * after / before
+
+    else:
+        batch.mass_g = _estimate_mass(
+            batch.product,
+            after,
+            batch.quantity_unit
+        )
+
+    # Previous uncertainties may no longer be valid
+    batch.quantity_uncertainty = None
+    batch.mass_uncertainty_g = None
+
+    _record_transaction(
+        session,
+        batch,
+        transaction_type,
+        before,
+        mass_before,
+        source,
+        note,
+        state_before
+    )
     return after
 
 

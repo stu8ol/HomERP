@@ -29,7 +29,7 @@ def _number(value, label, integer=False):
     return int(value) if integer else float(value)
 
 
-def create_recipe(data):
+def create_recipe(data, recipe_id=None):
     if not isinstance(data, dict):
         raise ValueError('Recipe must be an object')
     rows = data.get('ingredients')
@@ -70,6 +70,13 @@ def create_recipe(data):
                 raise ValueError('is_optional must be boolean')
             recipe.ingredients.append(RecipeIngredient(ingredient_name=name, product_id=pid, quantity=qty, quantity_unit=unit,
                 preparation=_text(row.get('preparation'),'preparation'), original_text=_text(row.get('original_text'),'original text'), is_optional=optional, sort_order=i))
+        if recipe_id is not None:
+            existing = session.get(Recipe, recipe_id)
+            if existing is None: raise ValueError("Unknown recipe")
+            for k in ("name","servings","description","method","source_url","source_name","prep_time_min","cook_time_min"):
+                setattr(existing,k,getattr(recipe,k))
+            existing.ingredients = list(recipe.ingredients)
+            recipe = existing
         session.add(recipe)
         session.flush()
         rid = recipe.id

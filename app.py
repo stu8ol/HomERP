@@ -133,8 +133,64 @@ def recipe_detail(recipe_id):
         recipe = get_recipe(recipe_id)
     except ValueError:
         abort(404)
-    return render_template('recipe_detail.html', recipe=recipe)
+    return render_template('recipe_detail.html', recipe=recipe, recipe_id=recipe_id)
 
+
+from flask import jsonify
+from erp.cooking import catalogue, execute
+from erp.matching import match_ingredients, save_alias
+from erp.ai import request_json
+from erp.quantity import Q
+import uuid
+
+@app.route('/recipes/<int:recipe_id>/edit', methods=['GET','POST'])
+def edit_recipe(recipe_id):
+    recipe = get_recipe(recipe_id)
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.form['recipe_json'])
+            for i in data['ingredients']:
+                if not any(old['ingredient_name']==i['ingredient_name'] and old['product_id']==i.get('product_id') for old in recipe['ingredients']):
+                    i['product_id']=None
+            create_recipe(data, recipe_id)
+            return redirect(url_for('recipe_detail',recipe_id=recipe_id))
+        except Exception as exc:
+            flash(str(exc),'error')
+    return render_template('recipe_edit.html',raw=request.form.get('recipe_json',json.dumps(recipe,indent=2)),recipe_id=recipe_id)
+
+@app.get('/recipes/<int:recipe_id>/cook')
+def cook_page(recipe_id):
+    recipe=get_recipe(recipe_id)
+    return render_template('cook.html',recipe=recipe,recipe_id=recipe_id,products=catalogue(),matches=match_ingredients(recipe['ingredients']),token=str(uuid.uuid4()))
+
+@app.post('/cook/alias')
+def cook_alias():
+    try:
+        d=request.get_json(); save_alias(d['alias'],int(d['product_id']),source='manual',confirmed=True)
+        return jsonify(ok=True)
+    except Exception as exc: return jsonify(error=str(exc)),400
+
+@app.post('/cook/convert')
+def cook_convert():
+    try:
+        d=request.get_json(); return jsonify(quantity=float(Q(float(d['quantity']),d['from']).to(d['to']).magnitude))
+    except Exception: return jsonify(error='Units incompatible; enter actual batch quantity manually'),400
+
+@app.post('/recipes/<int:recipe_id>/cook/commit')
+def cook_commit(recipe_id):
+    try:
+        d=request.get_json(); execute(recipe_id,d['inputs'],d['outputs'],d['token']); return jsonify(ok=True)
+    except Exception as exc:
+        logger.exception('Cook failed'); return jsonify(error=str(exc)),400
+
+@app.post('/cook/interpret')
+def cook_interpret():
+    try:
+        d=request.get_json()
+        schema={'type':'object','additionalProperties':False,'required':['inputs','outputs','explanation'],'properties':{'inputs':{'type':'array','items':{'type':'object','additionalProperties':False,'required':['batch_id','quantity'],'properties':{'batch_id':{'type':'integer'},'quantity':{'type':'number'}}}},'outputs':{'type':'array','items':{'type':'object','additionalProperties':False,'required':['name','quantity','unit','storage'],'properties':{k:{'type':'number' if k=='quantity' else 'string'} for k in ['name','quantity','unit','storage']}}},'explanation':{'type':'string'}}}
+        return jsonify(request_json('cook_adjust','Propose complete revised inputs and retained outputs. Use only listed batch IDs and native batch units. Never exceed stock. Explain ambiguities. Outputs are retained food only. Do not invent stock.',d,schema))
+    except Exception as exc:
+        logger.exception('Interpretation failed'); return jsonify(error=str(exc)),400
 
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)
