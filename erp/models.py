@@ -175,3 +175,47 @@ class Transaction(Base):
         back_populates="transactions"
     )
 
+
+
+class Recipe(Base):
+    __tablename__ = 'recipes'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(String)
+    servings: Mapped[float | None] = mapped_column(Float)
+    prep_time_min: Mapped[int | None]
+    cook_time_min: Mapped[int | None]
+    method: Mapped[str | None] = mapped_column(String)
+    source_url: Mapped[str | None] = mapped_column(String)
+    source_name: Mapped[str | None] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
+    ingredients: Mapped[list['RecipeIngredient']] = relationship(back_populates='recipe', cascade='all, delete-orphan', order_by='RecipeIngredient.sort_order')
+
+
+class RecipeIngredient(Base):
+    __tablename__ = 'recipe_ingredients'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recipe_id: Mapped[int] = mapped_column(ForeignKey('recipes.id'), index=True)
+    ingredient_name: Mapped[str] = mapped_column(String(200))
+    product_id: Mapped[int | None] = mapped_column(ForeignKey('products.id'))
+    quantity: Mapped[float | None] = mapped_column(Float)
+    quantity_unit: Mapped[str | None] = mapped_column(String(40))
+    preparation: Mapped[str | None] = mapped_column(String)
+    original_text: Mapped[str | None] = mapped_column(String)
+    is_optional: Mapped[bool] = mapped_column(Boolean, default=False)
+    sort_order: Mapped[int]
+    recipe: Mapped['Recipe'] = relationship(back_populates='ingredients')
+    product: Mapped['Product | None'] = relationship()
+
+
+class ProductAlias(Base):
+    __tablename__ = 'product_aliases'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey('products.id'), index=True)
+    alias: Mapped[str] = mapped_column(String(200))
+    normalized_alias: Mapped[str] = mapped_column(String(200), unique=True)
+    source: Mapped[str] = mapped_column(String(30), default='manual')
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    product: Mapped['Product'] = relationship()

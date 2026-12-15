@@ -1,4 +1,6 @@
 import os
+import json
+from erp.recipes import create_recipe, get_recipe, list_recipes
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, flash
 from sqlalchemy import select, inspect
@@ -105,6 +107,33 @@ def opened(batch_id):
         logger.exception('Opened status update failed')
         flash(str(exc) if isinstance(exc, ValueError) else 'Update failed.', 'error')
     return redirect(url_for('inventory'))
+
+
+@app.route('/recipes', methods=['GET', 'POST'])
+def recipes_page():
+    raw = ''
+    if request.method == 'POST':
+        raw = request.form.get('recipe_json', '')
+        try:
+            rid = create_recipe(json.loads(raw))
+            flash('Recipe saved.', 'success')
+            return redirect(url_for('recipe_detail', recipe_id=rid))
+        except ValueError as exc:
+            flash(str(exc), 'error')
+        except Exception:
+            logger.exception('Recipe creation failed')
+            flash('Recipe creation failed. See log.', 'error')
+    return render_template('recipes.html', recipes=list_recipes(), raw=raw)
+
+
+@app.get('/recipes/<int:recipe_id>')
+def recipe_detail(recipe_id):
+    from flask import abort
+    try:
+        recipe = get_recipe(recipe_id)
+    except ValueError:
+        abort(404)
+    return render_template('recipe_detail.html', recipe=recipe)
 
 
 if __name__ == '__main__':
