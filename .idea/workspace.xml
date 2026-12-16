@@ -4,16 +4,21 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Cook recipe flow implemented. Few bugs and improvmements to be made. About to extend the unit conversion and us AI for database enrichment">
-      <change afterPath="$PROJECT_DIR$/erp/conversions.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/review.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_conversions.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Implemented enrichment - some teething issues with tinned amounts">
+      <change afterPath="$PROJECT_DIR$/erp/assessment.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_recipes.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/cooking.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/cooking.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/inventory.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/recipes.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/recipes.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/review.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/review.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/static/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/static/style.css" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/inventory.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_conversions.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_conversions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inventory.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -52,17 +57,17 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/tests",
+    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/templates",
     "settings.editor.selected.configurable": "terminal"
   }
 }]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
@@ -147,7 +152,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797322844728</updated>
     </task>
-    <option name="localTasksCounter" value="9" />
+    <task id="LOCAL-00009" summary="Implemented enrichment - some teething issues with tinned amounts">
+      <option name="closed" value="true" />
+      <created>1797374128851</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1797374128851</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -159,6 +172,7 @@
     <MESSAGE value="About to implement recipes" />
     <MESSAGE value="Working recipes and started alias introduction." />
     <MESSAGE value="Cook recipe flow implemented. Few bugs and improvmements to be made. About to extend the unit conversion and us AI for database enrichment" />
-    <option name="LAST_COMMIT_MESSAGE" value="Cook recipe flow implemented. Few bugs and improvmements to be made. About to extend the unit conversion and us AI for database enrichment" />
+    <MESSAGE value="Implemented enrichment - some teething issues with tinned amounts" />
+    <option name="LAST_COMMIT_MESSAGE" value="Implemented enrichment - some teething issues with tinned amounts" />
   </component>
 </project>

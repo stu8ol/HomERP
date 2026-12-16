@@ -43,6 +43,14 @@ def create_recipe(data, recipe_id=None):
                     cook_time_min=_number(data.get('cook_time_min'), 'cook time', True),
                     **{k: _text(data.get(k), k) for k in ('description','method','source_url','source_name')})
     with SessionLocal.begin() as session:
+        if recipe_id is not None:
+            existing = session.get(Recipe, recipe_id)
+            if existing is None:
+                raise ValueError("Unknown recipe")
+            for k in ("name", "servings", "description", "method", "source_url", "source_name", "prep_time_min", "cook_time_min"):
+                setattr(existing, k, getattr(recipe, k))
+            recipe = existing
+            recipe.ingredients.clear()
         products = session.scalars(select(Product)).all()
         for i, row in enumerate(rows):
             if not isinstance(row, dict):
@@ -70,17 +78,10 @@ def create_recipe(data, recipe_id=None):
                 raise ValueError('is_optional must be boolean')
             recipe.ingredients.append(RecipeIngredient(ingredient_name=name, product_id=pid, quantity=qty, quantity_unit=unit,
                 preparation=_text(row.get('preparation'),'preparation'), original_text=_text(row.get('original_text'),'original text'), is_optional=optional, sort_order=i))
-        if recipe_id is not None:
-            existing = session.get(Recipe, recipe_id)
-            if existing is None: raise ValueError("Unknown recipe")
-            for k in ("name","servings","description","method","source_url","source_name","prep_time_min","cook_time_min"):
-                setattr(existing,k,getattr(recipe,k))
-            existing.ingredients = list(recipe.ingredients)
-            recipe = existing
         session.add(recipe)
         session.flush()
         rid = recipe.id
-    logger.info('Created recipe %s: %s', rid, data['name'])
+    logger.info('%s recipe %s: %s', 'Updated' if recipe_id is not None else 'Created', rid, data['name'])
     return rid
 
 

@@ -221,3 +221,26 @@ def test_invalid_package_date(db):
     with pytest.raises(ValueError):
         inventory.add_stock(1, 2, 'item', is_opened=False, opened_on=date.today())
     assert counts(db) == (0, 0)
+
+
+def test_move_whole_batch(db):
+    from datetime import date
+    bid = inventory.add_stock(2, 1000, 'g', storage_location='freezer')
+    assert inventory.move_stock(bid, 1000, 'g', 'fridge', date(2027, 1, 1)) == bid
+    assert snapshot(db, bid) == (1000, 1000)
+    t = history(db, bid)[-1]
+    assert t.transaction_type == 'move' and t.quantity_delta == 0
+    assert t.state_before['storage_location'] == 'freezer'
+    assert t.state_after['expiry_date'] == '2027-01-01'
+
+
+def test_move_partial_batch(db):
+    bid = inventory.add_stock(2, 1000, 'g', storage_location='freezer')
+    target = inventory.move_stock(bid, 300, 'g', 'fridge')
+    assert snapshot(db, bid) == (700, 700)
+    assert snapshot(db, target) == (300, 300)
+    assert history(db, bid)[-1].quantity_delta == -300
+    assert history(db, target)[-1].quantity_delta == 300
+    with pytest.raises(ValueError):
+        inventory.move_stock(bid, 800, 'g', 'fridge')
+    assert snapshot(db, bid) == (700, 700)

@@ -1,6 +1,6 @@
 import math
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from sqlalchemy import select, text
 from erp.database import SessionLocal
 from erp.models import Product, Batch, TransactionType, Transaction, Recipe
@@ -40,5 +40,13 @@ def execute(recipe_id, inputs, outputs, token):
                 raise ValueError('Invalid output storage')
             p=s.scalar(select(Product).where(Product.name.collate('NOCASE')==name))
             if p is None: p=_create_product(s,name,unit,storage)
-            _add_batch(s,p,qty,unit,acquired_on=date.today(),storage_location=storage,source='cook',note=note)
+            kind=row.get('kind','leftover')
+            if kind not in ('leftover','subassembly'): raise ValueError('Invalid retained classification')
+            raw=row.get('expiry_days', 2 if storage=='fridge' else None)
+            days=None if raw in (None,'') else float(raw)
+            if days is not None and (not math.isfinite(days) or days<0 or days>3650 or not days.is_integer()): raise ValueError('Invalid expiry days')
+            expiry=date.today()+timedelta(days=int(days)) if days is not None else None
+            _add_batch(s,p,qty,unit,acquired_on=date.today(),storage_location=storage,source='cook',note=note,
+                       expiry_date=expiry,retained_kind=kind,expiry_type='estimated' if expiry else None,
+                       expiry_source='cook_plan' if expiry else None)
     return token

@@ -17,3 +17,14 @@ def test_same_dimension():
 
 def test_missing():
     with pytest.raises(ValueError): convert(5,'ml','g',SimpleNamespace(density_g_ml=None,density_uncertainty_g_ml=None,unit_mass_g=None,unit_mass_uncertainty_g=None))
+
+
+def test_tin_net_mass():
+    tin=SimpleNamespace(density_g_ml=None,density_uncertainty_g_ml=None,unit_mass_g=400,unit_mass_uncertainty_g=40)
+    assert convert(800,'g','item',tin)['quantity']==pytest.approx(2)
+    assert convert(2,'item','g',tin)['quantity']==pytest.approx(800)
+
+
+def test_measured_batch_overrides_default():
+    batch=SimpleNamespace(quantity_unit='item',quantity=2,mass_g=600,mass_uncertainty_g=0)
+    assert convert(300,'g','item',p,batch)['quantity']==pytest.approx(1)

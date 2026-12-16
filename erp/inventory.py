@@ -133,7 +133,7 @@ def create_product(name, preferred_unit=None, default_storage=None):
 
 def _add_batch(session, product, quantity, unit, acquired_on=None,
                expiry_date=None, storage_location=None, source="manual", note=None,
-               is_opened=None, opened_on=None):
+               is_opened=None, opened_on=None, retained_kind=None, expiry_type=None, expiry_source=None):
     quantity = _validate_quantity(quantity)
     if quantity == 0:
         raise ValueError("Added quantity must be positive")
@@ -142,7 +142,8 @@ def _add_batch(session, product, quantity, unit, acquired_on=None,
     batch = Batch(product=product, quantity=quantity, quantity_unit=unit,
                   mass_g=_estimate_mass(product, quantity, unit), acquired_on=acquired_on,
                   expiry_date=expiry_date, storage_location=storage_location or product.default_storage,
-                  quantity_source=source, is_opened=is_opened, opened_on=opened_on)
+                  quantity_source=source, is_opened=is_opened, opened_on=opened_on,
+                  retained_kind=retained_kind, expiry_type=expiry_type, expiry_source=expiry_source)
     session.add(batch)
     session.flush()
     _record_transaction(session, batch, TransactionType.ADD, 0, 0, source, note)
@@ -187,6 +188,56 @@ def set_package_status(batch_id, is_opened, opened_on=None, source="manual", not
         _record_transaction(session, batch, kind, batch.quantity, batch.mass_g, source, note, before)
     logger.info("Updated package status for batch %s", batch_id)
     return True
+
+
+def move_stock(batch_id, quantity, unit, storage_location, expiry_date=None,
+               source="manual", note=None):
+    """Move stock in its native unit, splitting a batch if necessary."""
+    quantity = _validate_quantity(quantity)
+    if quantity <= 0 or storage_location not in {"fridge", "freezer", "cupboard", "counter"}:
+        raise ValueError("Enter a positive quantity and valid destination")
+    if expiry_date is not None and type(expiry_date) is not date:
+        raise ValueError("Invalid expiry date")
+    with SessionLocal.begin() as session:
+        batch = session.get(Batch, batch_id)
+        if batch is None or batch.quantity is None or unit != batch.quantity_unit:
+            raise ValueError("Move requires known stock in its native unit")
+        if quantity > batch.quantity or storage_location == batch.storage_location:
+            raise ValueError("Insufficient stock or unchanged location")
+        before = _batch_state(batch)
+        old_qty, old_mass = batch.quantity, batch.mass_g
+        if quantity == old_qty:
+            target = batch
+        else:
+            fraction = quantity / old_qty
+            target = Batch(product_id=batch.product_id, quantity=quantity,
+                quantity_unit=unit, acquired_on=batch.acquired_on,
+                retained_kind=batch.retained_kind, is_opened=batch.is_opened,
+                opened_on=batch.opened_on, quantity_source=batch.quantity_source)
+            for field in ("mass_g", "mass_uncertainty_g", "quantity_uncertainty"):
+                value = getattr(batch, field)
+                if value is not None:
+                    setattr(target, field, value * fraction)
+                    setattr(batch, field, value * (1 - fraction))
+            batch.quantity -= quantity
+            session.add(target)
+        target.storage_location = storage_location
+        target.expiry_date = expiry_date
+        target.expiry_type = "estimated" if expiry_date else None
+        target.expiry_source = source if expiry_date else None
+        target.expiry_uncertainty_days = None
+        session.flush()
+        if target is not batch:
+            _record_transaction(session, batch, TransactionType.MOVE, old_qty, old_mass,
+                source, f"Moved to batch {target.id}. {note or ''}"[:500], before)
+            _record_transaction(session, target, TransactionType.MOVE, 0, 0,
+                source, f"Moved from batch {batch.id}. {note or ''}"[:500], before)
+        else:
+            _record_transaction(session, batch, TransactionType.MOVE, old_qty, old_mass,
+                source, note, before)
+        target_id = target.id
+    logger.info("Moved stock from batch %s to batch %s", batch_id, target_id)
+    return target_id
 
 
 def _change_stock(

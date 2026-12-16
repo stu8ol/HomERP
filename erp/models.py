@@ -86,6 +86,7 @@ class Batch(Base):
     acquired_on: Mapped[date | None] = mapped_column(Date)
     expiry_date: Mapped[date | None] = mapped_column(Date)
     expiry_uncertainty_days: Mapped[float | None] = mapped_column(Float)
+    retained_kind: Mapped[str | None] = mapped_column(String(30))
     expiry_type: Mapped[str | None] = mapped_column(String(30))
 
     is_opened: Mapped[bool | None] = mapped_column(Boolean)
@@ -129,6 +130,7 @@ class TransactionType(str, Enum):
     CORRECT = "correct"
     OPEN = "open"
     PACKAGE_STATUS = "package_status"
+    MOVE = "move"
 
 
 class Transaction(Base):
