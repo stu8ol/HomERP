@@ -287,16 +287,25 @@ def edit_recipe(recipe_id):
 @app.get('/recipes/<int:recipe_id>/cook')
 def cook_page(recipe_id):
     recipe=get_recipe(recipe_id)
-    from dotenv import load_dotenv
-    from erp.database import PROJECT_ROOT
-    load_dotenv(PROJECT_ROOT / '.env')
-    if os.getenv('HOMERP_AUTO_REVIEW','0') == '1':
-        try:
-            from erp.review import review_inventory
-            review_inventory()
-        except Exception:
-            logger.exception('Inventory enrichment failed; continuing with existing properties')
-    return render_template('cook.html',recipe=recipe,recipe_id=recipe_id,products=catalogue(),matches=match_ingredients(recipe['ingredients']),token=str(uuid.uuid4()),saved_recipes=list_recipes())
+    # Match first so enrichment is focused on products relevant to this recipe.
+    matches = match_ingredients(recipe['ingredients'])
+    product_ids = sorted({m['product_id'] for m in matches if m.get('product_id') is not None})
+    enrichment_summary = {'updated': 0, 'reviewed': 0, 'error': None}
+    try:
+        from erp.review import review_inventory
+        reviewed = review_inventory(product_ids=product_ids, retry_incomplete=True)
+        enrichment_summary['reviewed'] = len(reviewed)
+        enrichment_summary['updated'] = sum(bool(r.get('applied')) for r in reviewed)
+        logger.info('Recipe enrichment complete: recipe_id=%s products=%s reviewed=%s updated=%s',
+                    recipe_id, len(product_ids), enrichment_summary['reviewed'], enrichment_summary['updated'])
+    except Exception:
+        logger.exception('Recipe enrichment failed: recipe_id=%s', recipe_id)
+        enrichment_summary['error'] = 'Enrichment failed; continuing with saved product information.'
+    # Refresh product matching and conversion data after enrichment.
+    matches = match_ingredients(recipe['ingredients'])
+    return render_template('cook.html',recipe=recipe,recipe_id=recipe_id,products=catalogue(),
+        matches=matches,token=str(uuid.uuid4()),saved_recipes=list_recipes(),
+        enrichment_summary=enrichment_summary)
 
 @app.get('/cook/recipe/<int:recipe_id>')
 def cook_recipe_component(recipe_id):
@@ -355,6 +364,13 @@ def shopping_page():
             if action=='generate':
                 plans=[(rid,request.form['scale_'+rid]) for rid in request.form.getlist('recipe')]
                 if not plans: raise ValueError('Select at least one recipe')
+                # Use the same incremental enrichment service as recipe preparation.
+                # Fingerprints prevent repeat AI calls for unchanged products.
+                try:
+                    from erp.review import review_inventory
+                    review_inventory()
+                except Exception:
+                    logger.exception('Shopping-list enrichment failed; continuing with saved product data')
                 shopping.generate(plans)
             elif action=='clear':
                 shopping.clear()

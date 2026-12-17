@@ -4,17 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Added the 4 date expiry model and the inventory management page (alpha stage for now)">
-      <change afterPath="$PROJECT_DIR$/erp/measurements.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/receipt_web.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/receipt.html" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Added a measurement framework to allow users to enter manual measurements">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/cooking.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/cooking.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/matching.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/matching.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/review.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/review.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/static/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/static/style.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/inventory.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/inventory_manage.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory_manage.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -172,7 +169,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797466710169</updated>
     </task>
-    <option name="localTasksCounter" value="12" />
+    <task id="LOCAL-00012" summary="Added a measurement framework to allow users to enter manual measurements">
+      <option name="closed" value="true" />
+      <created>1797475876438</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1797475876438</updated>
+    </task>
+    <option name="localTasksCounter" value="13" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -187,6 +192,7 @@
     <MESSAGE value="Implemented enrichment - some teething issues with tinned amounts" />
     <MESSAGE value="Functioning recipe and cooking plan -&gt; consumption" />
     <MESSAGE value="Added the 4 date expiry model and the inventory management page (alpha stage for now)" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added the 4 date expiry model and the inventory management page (alpha stage for now)" />
+    <MESSAGE value="Added a measurement framework to allow users to enter manual measurements" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added a measurement framework to allow users to enter manual measurements" />
   </component>
 </project>

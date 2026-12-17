@@ -10,7 +10,7 @@ from erp.quantity import Q
 
 def catalogue():
     with SessionLocal() as s:
-        return [dict(id=p.id,name=p.name,batches=[dict(id=b.id,quantity=b.quantity,unit=b.quantity_unit,storage=b.storage_location,expiry=str(b.expiry_date or '')) for b in p.batches if b.quantity is not None and b.quantity>0]) for p in s.scalars(select(Product).order_by(Product.name))]
+        return [dict(id=p.id,name=p.name,unit_mass_g=p.unit_mass_g,unit_mass_uncertainty_g=p.unit_mass_uncertainty_g,density_g_ml=p.density_g_ml,batches=[dict(id=b.id,quantity=b.quantity,unit=b.quantity_unit,storage=b.storage_location,expiry=str(b.expiry_date or '')) for b in p.batches if b.quantity is not None and b.quantity>0]) for p in s.scalars(select(Product).order_by(Product.name))]
 
 
 def execute(recipe_id, inputs, outputs, token):

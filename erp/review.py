@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from datetime import datetime, timedelta
 from sqlalchemy import select
 from erp.database import SessionLocal, Base, engine
 from erp.models import Product, ProductReview, utc_now
@@ -15,18 +16,40 @@ def snapshot(p):
 def fingerprint(p):
     return hashlib.sha256(json.dumps(snapshot(p),sort_keys=True).encode()).hexdigest()
 
-def review_inventory(force=False, *, apply=True, requester=None):
+def review_inventory(force=False, *, apply=True, requester=None, product_ids=None, retry_incomplete=False, prompt=None):
     Base.metadata.create_all(engine, tables=[ProductReview.__table__])
     requester=requester or request_json
+
+    default_prompt = 'Estimate missing food bulk density (g/ml) and typical individual edible item mass (g), with absolute uncertainty in same units. Return null when not applicable or ambiguous. For products commonly sold in standard packages, estimate net contents in grams per package when the preferred unit is item, or when the product clearly denotes a packaged food and recipes may count packages. Australian tinned tomatoes and chickpeas commonly have 400 g net contents; use product-specific typical sizes, not a universal 400 g rule. Exclude packaging and use net rather than drained mass. Allow for package size variation in uncertainty; return null if no reasonable estimate exists. Do not infer density for discrete produce unless meaningful. Preserve existing values. Give brief rationale. Return each ID once.'
+    if prompt is None:
+        prompt = default_prompt
+
     with SessionLocal() as s:
-        pending=[(snapshot(p),fingerprint(p)) for p in s.scalars(select(Product)) if force or not (r:=s.get(ProductReview,p.id)) or r.fingerprint!=fingerprint(p)]
+        products = list(s.scalars(select(Product)))
+        wanted = set(product_ids) if product_ids is not None else None
+        pending = []
+        now = datetime.utcnow()
+        retry_after = timedelta(days=1)
+        for p in products:
+            if wanted is not None and p.id not in wanted:
+                continue
+            r = s.get(ProductReview, p.id)
+            changed = force or r is None or r.fingerprint != fingerprint(p)
+            # A null unit-mass estimate is not a completed enrichment result.
+            # Retry relevant incomplete products after a cooldown, rather than
+            # permanently caching an unsuccessful guess or calling AI on every visit.
+            incomplete = retry_incomplete and p.unit_mass_g is None
+            retry_due = incomplete and (r is None or r.reviewed_at is None or
+                (r.reviewed_at.replace(tzinfo=None) <= now - retry_after))
+            if changed or retry_due:
+                pending.append((snapshot(p), fingerprint(p)))
     results=[]
     props={k:{'type':['number','null']} for k in FIELDS}
     props.update(id={'type':'integer'},reason={'type':'string'})
     schema={'type':'object','additionalProperties':False,'required':['products'],'properties':{'products':{'type':'array','items':{'type':'object','additionalProperties':False,'required':list(props),'properties':props}}}}
     for start in range(0,len(pending),15):
         group=pending[start:start+15]; expected={p['id']:f for p,f in group}
-        response=requester('inventory_review','Estimate missing food bulk density (g/ml) and typical individual edible item mass (g), with absolute uncertainty in same units. Return null when not applicable or ambiguous. For products commonly sold in standard packages, estimate net contents in grams per package when the preferred unit is item, or when the product clearly denotes a packaged food and recipes may count packages. Australian tinned tomatoes and chickpeas commonly have 400 g net contents; use product-specific typical sizes, not a universal 400 g rule. Exclude packaging and use net rather than drained mass. Allow for package size variation in uncertainty; return null if no reasonable estimate exists. Do not infer density for discrete produce unless meaningful. Preserve existing values. Give brief rationale. Return each ID once.',[p for p,f in group],schema)
+        response=requester('inventory_review',prompt,[p for p,f in group],schema)
         rows=response['products']
         if len(rows)!=len(expected) or {r['id'] for r in rows}!=set(expected): raise ValueError('Review returned incorrect product IDs')
         with SessionLocal.begin() as s:

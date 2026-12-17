@@ -14,6 +14,22 @@ def normalize(name):
     return ' '.join(''.join(c if c.isalnum() else ' ' for c in unicodedata.normalize('NFKC', name).casefold()).split())
 
 
+def identity_forms(name):
+    """Conservative singular/plural forms for straightforward English nouns."""
+    key = normalize(name)
+    forms = {key}
+    words = key.split()
+    if words:
+        last = words[-1]
+        if len(last) > 3 and last.endswith('s') and not last.endswith(('ss', 'us', 'is')):
+            forms.add(' '.join(words[:-1] + [last[:-1]]))
+        elif len(last) > 3 and last.endswith('y'):
+            forms.add(' '.join(words[:-1] + [last[:-1] + 'ies']))
+        elif len(last) > 3 and last.endswith('ies'):
+            forms.add(' '.join(words[:-1] + [last[:-3] + 'y']))
+    return forms
+
+
 def init_aliases():
     ProductAlias.__table__.create(engine, checkfirst=True)
 
@@ -66,7 +82,8 @@ def match_ingredients(ingredients, *, use_ai=True, ai_request=None):
         row = {'ingredient_name':item} if isinstance(item,str) else item
         name = row['ingredient_name']
         key = normalize(name)
-        exact = [pid for pid,p in products.items() if normalize(p)==key]
+        forms = identity_forms(name)
+        exact = [pid for pid,p in products.items() if identity_forms(p) & forms]
         result = dict(index=i, ingredient_name=name, product_id=None, product_name=None, method='unmatched', relationship='unmatched', needs_review=True, reason='No confirmed match')
         pid = row.get('product_id')
         if pid in products:
