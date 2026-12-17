@@ -7,22 +7,29 @@ from sqlalchemy import select
 from erp.database import SessionLocal, Base, engine
 from erp.models import Product, ProductReview, utc_now
 from erp.ai import request_json
+from erp.enrichment_prompts import DEFAULT_PROMPT
 
 FIELDS=('density_g_ml','density_uncertainty_g_ml','unit_mass_g','unit_mass_uncertainty_g')
 
 def snapshot(p):
     return dict(id=p.id,name=p.name,physical_type=p.physical_type,preferred_unit=p.preferred_unit,**{k:getattr(p,k) for k in FIELDS})
 
-def fingerprint(p):
-    return hashlib.sha256(json.dumps(snapshot(p),sort_keys=True).encode()).hexdigest()
+def fingerprint(p, prompt):
+    data = {
+        "product": snapshot(p),
+        "prompt": prompt,
+    }
+
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True).encode()
+    ).hexdigest()
 
 def review_inventory(force=False, *, apply=True, requester=None, product_ids=None, retry_incomplete=False, prompt=None):
     Base.metadata.create_all(engine, tables=[ProductReview.__table__])
     requester=requester or request_json
 
-    default_prompt = 'Estimate missing food bulk density (g/ml) and typical individual edible item mass (g), with absolute uncertainty in same units. Return null when not applicable or ambiguous. For products commonly sold in standard packages, estimate net contents in grams per package when the preferred unit is item, or when the product clearly denotes a packaged food and recipes may count packages. Australian tinned tomatoes and chickpeas commonly have 400 g net contents; use product-specific typical sizes, not a universal 400 g rule. Exclude packaging and use net rather than drained mass. Allow for package size variation in uncertainty; return null if no reasonable estimate exists. Do not infer density for discrete produce unless meaningful. Preserve existing values. Give brief rationale. Return each ID once.'
     if prompt is None:
-        prompt = default_prompt
+        prompt = DEFAULT_PROMPT
 
     with SessionLocal() as s:
         products = list(s.scalars(select(Product)))
@@ -34,7 +41,7 @@ def review_inventory(force=False, *, apply=True, requester=None, product_ids=Non
             if wanted is not None and p.id not in wanted:
                 continue
             r = s.get(ProductReview, p.id)
-            changed = force or r is None or r.fingerprint != fingerprint(p)
+            changed = force or r is None or r.fingerprint != fingerprint(p, prompt)
             # A null unit-mass estimate is not a completed enrichment result.
             # Retry relevant incomplete products after a cooldown, rather than
             # permanently caching an unsuccessful guess or calling AI on every visit.
@@ -42,7 +49,7 @@ def review_inventory(force=False, *, apply=True, requester=None, product_ids=Non
             retry_due = incomplete and (r is None or r.reviewed_at is None or
                 (r.reviewed_at.replace(tzinfo=None) <= now - retry_after))
             if changed or retry_due:
-                pending.append((snapshot(p), fingerprint(p)))
+                pending.append((snapshot(p), fingerprint(p, prompt)))
     results=[]
     props={k:{'type':['number','null']} for k in FIELDS}
     props.update(id={'type':'integer'},reason={'type':'string'})
@@ -55,7 +62,7 @@ def review_inventory(force=False, *, apply=True, requester=None, product_ids=Non
         with SessionLocal.begin() as s:
             for row in rows:
                 p=s.get(Product,row['id'])
-                if p is None or fingerprint(p)!=expected[row['id']]: continue
+                if p is None or fingerprint(p, prompt)!=expected[row['id']]: continue
                 changes={}
                 for field,unc in [(FIELDS[0],FIELDS[1]),(FIELDS[2],FIELDS[3])]:
                     v,u=row[field],row[unc]
@@ -68,7 +75,7 @@ def review_inventory(force=False, *, apply=True, requester=None, product_ids=Non
                     old=s.get(ProductReview,p.id)
                     provenance=dict(old.applied) if old else {}
                     provenance.update(changes)
-                    s.merge(ProductReview(product_id=p.id,fingerprint=fingerprint(p),suggestions=row,applied=provenance,reviewed_at=utc_now()))
+                    s.merge(ProductReview(product_id=p.id,fingerprint=fingerprint(p, prompt),suggestions=row,applied=provenance,reviewed_at=utc_now()))
     return results
 
 

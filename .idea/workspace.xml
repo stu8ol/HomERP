@@ -4,14 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Added a measurement framework to allow users to enter manual measurements">
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="mid changing prompt">
+      <change afterPath="$PROJECT_DIR$/erp/enrichment_prompts.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/cooking.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/cooking.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/matching.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/matching.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/review.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/review.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -32,28 +29,28 @@
   <component name="GithubDefaultAccount">
     <option name="defaultAccountId" value="a5dea214-c8f5-4524-949f-001805f078f8" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 6
-}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 6
+}</component>
   <component name="ProjectId" id="3NROpZfvopyW5kWG6P523MVFL46" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python tests.Python tests in test_inventory_manual.py.executor": "Run",
-    "Python.inventory_manual.executor": "Run",
-    "Python.main.executor": "Run",
-    "Python.seed_inventory.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/erp",
-    "settings.editor.selected.configurable": "terminal"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python tests.Python tests in test_inventory_manual.py.executor&quot;: &quot;Run&quot;,
+    &quot;Python.inventory_manual.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;Python.seed_inventory.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/stuar/PycharmProjects/HomERP/erp&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;terminal&quot;
   }
-}]]></component>
+}</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
@@ -177,7 +174,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797475876438</updated>
     </task>
-    <option name="localTasksCounter" value="13" />
+    <task id="LOCAL-00013" summary="mid changing prompt">
+      <option name="closed" value="true" />
+      <created>1797483014942</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1797483014942</updated>
+    </task>
+    <option name="localTasksCounter" value="14" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -193,6 +198,7 @@
     <MESSAGE value="Functioning recipe and cooking plan -&gt; consumption" />
     <MESSAGE value="Added the 4 date expiry model and the inventory management page (alpha stage for now)" />
     <MESSAGE value="Added a measurement framework to allow users to enter manual measurements" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added a measurement framework to allow users to enter manual measurements" />
+    <MESSAGE value="mid changing prompt" />
+    <option name="LAST_COMMIT_MESSAGE" value="mid changing prompt" />
   </component>
 </project>
