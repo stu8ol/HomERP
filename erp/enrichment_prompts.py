@@ -43,3 +43,22 @@ if ACTIVE_PROMPT not in PROMPTS:
 
 DEFAULT_PROMPT = PROMPTS[ACTIVE_PROMPT]["text"]
 DEFAULT_PROMPT_ID = ACTIVE_PROMPT
+
+
+# Shared enrichment instructions applied to every prompt variant. Keep these
+# visible in the prompt library so experimental prompts use the same output
+# contract unless deliberately changed.
+COMMON_ENRICHMENT_INSTRUCTIONS = (
+    "Also estimate product-specific relative uncertainty fractions for typical "
+    "household measurement methods. Return these fields as fractions, not "
+    "percentages (0.02 means 2%): measurement_uncertainty_scale, "
+    "measurement_uncertainty_measuring_jug, "
+    "measurement_uncertainty_measuring_spoon, and "
+    "measurement_uncertainty_estimated. Use null only when no reasonable "
+    "product-specific estimate can be made. A counted whole item is treated as "
+    "zero counting uncertainty by the application and is not an output field. "
+    "Consider product behaviour: fine salt, loose powders and irregular granular "
+    "foods can be substantially less repeatable by spoon than liquids measured "
+    "in a jug; a kitchen scale is generally more repeatable. These are practical "
+    "household estimates, not laboratory specifications."
+)

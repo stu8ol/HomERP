@@ -3,6 +3,7 @@ import json
 import uuid
 from pathlib import Path
 from flask import session
+from erp import __version__ as APP_VERSION
 from erp.recipes import create_recipe, get_recipe, list_recipes
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, flash
@@ -506,18 +507,51 @@ def save_unit_mass_measurement(product_id):
 
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)
+    # Keep schema evolution in the existing automatic startup migration path.
+    # create_all() creates new tables but does not add columns to existing ones.
+    additions = {
+        'batches': {
+            'retained_kind': 'VARCHAR(30)',
+            'best_before_date': 'DATE',
+            'use_by_date': 'DATE',
+            'estimated_expiry_date': 'DATE',
+            'review_date': 'DATE',
+            'brand': 'VARCHAR(120)',
+            'quantity_uncertainty': 'FLOAT',
+            'mass_uncertainty_g': 'FLOAT',
+        },
+        'products': {
+            'measurement_uncertainty': 'JSON',
+        },
+        'transactions': {
+            'quantity_uncertainty_before': 'FLOAT',
+            'quantity_uncertainty_after': 'FLOAT',
+            'quantity_uncertainty_introduced': 'FLOAT',
+            'mass_uncertainty_introduced_g': 'FLOAT',
+            'quantity_uncertainty_delta': 'FLOAT',
+            'mass_uncertainty_before_g': 'FLOAT',
+            'mass_uncertainty_after_g': 'FLOAT',
+            'mass_uncertainty_delta_g': 'FLOAT',
+        },
+    }
     with engine.begin() as conn:
-        columns = {c['name'] for c in inspect(conn).get_columns('batches')}
-        additions = {'retained_kind':'VARCHAR(30)', 'best_before_date':'DATE', 'use_by_date':'DATE', 'estimated_expiry_date':'DATE', 'review_date':'DATE', 'brand':'VARCHAR(120)'}
-        for name, sql_type in additions.items():
-            if name not in columns:
-                conn.execute(text(f'ALTER TABLE batches ADD COLUMN {name} {sql_type}'))
+        for table_name, table_additions in additions.items():
+            columns = {c['name'] for c in inspect(conn).get_columns(table_name)}
+            for name, sql_type in table_additions.items():
+                if name not in columns:
+                    conn.execute(text(f'ALTER TABLE {table_name} ADD COLUMN {name} {sql_type}'))
         conn.execute(text("UPDATE batches SET estimated_expiry_date = expiry_date WHERE expiry_type = 'estimated' AND expiry_date IS NOT NULL AND estimated_expiry_date IS NULL"))
         conn.execute(text("UPDATE batches SET best_before_date = expiry_date WHERE (expiry_type IS NULL OR expiry_type NOT IN ('estimated','use_by')) AND expiry_date IS NOT NULL AND best_before_date IS NULL"))
         conn.execute(text("UPDATE batches SET use_by_date = expiry_date WHERE expiry_type = 'use_by' AND expiry_date IS NOT NULL AND use_by_date IS NULL"))
+
     inspector = inspect(engine)
     for table in Base.metadata.sorted_tables:
         missing = set(table.columns.keys()) - {c['name'] for c in inspector.get_columns(table.name)}
         if missing:
-            raise RuntimeError(f"Missing columns in {table.name}: {missing}. Run python migrate_v031.py first.")
+            raise RuntimeError(f"Automatic startup migration left missing columns in {table.name}: {missing}")
+
+    # Existing batches pre-date transaction uncertainty tracking. Seed their
+    # current uncertainty once, without overwriting values already recorded.
+    from erp.inventory import initialise_legacy_uncertainties
+    initialise_legacy_uncertainties()
     app.run(host='0.0.0.0', port=5000, debug=False, threaded=False)

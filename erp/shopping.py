@@ -13,7 +13,10 @@ from erp.models import Product, Batch
 from erp.recipes import get_recipe
 from erp.matching import match_ingredients
 from erp.conversions import convert
-from erp.inventory import _create_product, _add_batch
+from erp.inventory import (
+    _create_product, _add_batch, measurement_method_for_unit,
+    measurement_uncertainty_fraction, transaction_uncertainty,
+)
 from erp.quantity import Q
 from erp.expiry import date_fields, usable_for_normal_allocation
 
@@ -86,22 +89,48 @@ def generate(plans):
                 except Exception: continue
                 g['qty']+=n; break
             else: groups.append(dict(name=name,pid=pid,qty=qty,unit=unit,alternative=alternative))
-        remaining={}; items=[]; contexts=[]
+        remaining={}; remaining_uncertainty={}; items=[]; contexts=[]
+        checks = []
         for g in groups:
             name,pid,qty,unit,alt=(g[k] for k in ('name','pid','qty','unit','alternative'))
             required=qty; notes=[]; missing_conversion=False
             if pid:
                 p=products[pid]
                 if qty is not None:
+                    # Check combined coverage, including spare stock in later batches.
+                    covered = 0.0
+                    safe_coverage = 0.0
                     for b in batches[pid]:
-                        if qty<=1e-8: break
+                        if required <= 1e-8 or safe_coverage + 1e-8 >= required: break
                         if not usable_for_normal_allocation(b): continue
                         avail=remaining.setdefault(b.id,b.quantity or 0)
+                        stock_uncertainty=remaining_uncertainty.setdefault(
+                            b.id,b.quantity_uncertainty if b.quantity_uncertainty is not None else 0.0)
                         if avail<=0: continue
-                        try: need=convert(qty,unit,b.quantity_unit,p,b)['quantity']
+                        try: conversion=convert(required,unit,b.quantity_unit,p,b)
                         except Exception: missing_conversion=True; continue
+                        need=conversion['quantity']
                         if need<=0: continue
-                        take=min(avail,need); remaining[b.id]-=take; qty*=1-take/need
+                        method=measurement_method_for_unit(unit)
+                        measurement_fraction=measurement_uncertainty_fraction(p,method)
+                        rel_uncertainty=(conversion.get('relative_uncertainty') or 0.0)+measurement_fraction
+                        conservative_avail=max(0.0,avail-stock_uncertainty)
+                        covered += required * avail / need
+                        safe_coverage += required * conservative_avail / (need * (1 + rel_uncertainty))
+                        take = min(conservative_avail, need * qty / required)
+                        if take <= 0:
+                            continue
+                        transaction_u=transaction_uncertainty(take,p,method,conversion.get('relative_uncertainty',0.0))
+                        remaining[b.id]-=take
+                        remaining_uncertainty[b.id]=stock_uncertainty+transaction_u
+                        qty = max(0.0, qty - required * take / need)
+                    if safe_coverage + 1e-8 < required <= covered + 1e-8:
+                        checks.append(ShoppingItem(
+                            name=name, product_id=pid, quantity=required, unit=unit,
+                            source='stock_check', checked=False,
+                            note='Please check how much is left before shopping.'
+                        ))
+                        continue
                     notes.append(f'Required {required:.4g} {unit}; allocated {required-qty:.4g} {unit}')
                 else: notes.append('Quantity unspecified — check stock')
                 detail=stock_description(p,batches[pid])
@@ -122,8 +151,8 @@ def generate(plans):
                 if pid in (ctx['product_id'],ctx['alternative']): continue
                 detail=stock_description(products[pid],batches[pid])
                 if detail: item.note+='; Possible alternative: '+detail
-        for old in s.scalars(select(ShoppingItem).where(ShoppingItem.source=='recipe')): s.delete(old)
-        s.add_all(items)
+        for old in s.scalars(select(ShoppingItem).where(ShoppingItem.source.in_(['recipe', 'stock_check']))): s.delete(old)
+        s.add_all(items + checks)
 
 
 def clear():
@@ -142,6 +171,8 @@ def resolve(item_id,action,quantity=None,unit=None,storage=None):
     with SessionLocal.begin() as s:
         i=s.get(ShoppingItem,item_id)
         if not i: raise ValueError('Unknown shopping item')
+        if i.source == 'stock_check' and action != 'delete':
+            raise ValueError('Stock checks can only be dismissed')
         if action=='delete': s.delete(i)
         elif action=='toggle': i.checked=not i.checked
         elif action=='have':
@@ -169,7 +200,7 @@ class ShoppingDepartment(Base):
 def department_groups():
     """Classify only uncached names; failures never prevent shopping."""
     with SessionLocal.begin() as s:
-        items = list(s.scalars(select(ShoppingItem).order_by(ShoppingItem.name)))
+        items = list(s.scalars(select(ShoppingItem).where(ShoppingItem.source != "stock_check").order_by(ShoppingItem.name)))
         keys = {i.id: ('product:'+str(i.product_id) if i.product_id else 'name:'+normalize(i.name)) for i in items}
         cached = {r.key:r.department for r in s.scalars(select(ShoppingDepartment))}
         pending = {}

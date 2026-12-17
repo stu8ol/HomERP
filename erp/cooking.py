@@ -33,7 +33,8 @@ def execute(recipe_id, inputs, outputs, token):
             qty=float(row['quantity'])
             if not math.isfinite(qty) or qty<=0:
                 raise ValueError('Invalid consumption')
-            change_stock_in_session(s,b.id,qty,b.quantity_unit,TransactionType.CONSUME,'cook',note)
+            change_stock_in_session(s,b.id,qty,b.quantity_unit,TransactionType.CONSUME,'cook',note,
+                                    uncertainty=row.get('uncertainty'))
         for row in outputs:
             qty=float(row['quantity']); unit=row['unit']; storage=row['storage']; name=row['name'].strip()
             if storage not in ('fridge','freezer','cupboard','counter'):

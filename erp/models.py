@@ -44,6 +44,10 @@ class Product(Base):
     density_g_ml: Mapped[float | None] = mapped_column(Float)
     density_uncertainty_g_ml: Mapped[float | None] = mapped_column(Float)
 
+    # Relative uncertainty fractions by household measurement method.
+    # Example: {"scale": 0.02, "measuring_spoon": 0.20}.
+    measurement_uncertainty: Mapped[dict | None] = mapped_column(JSON)
+
     opened_shelf_life_days: Mapped[float | None] = mapped_column(Float)
 
     # Storage properties
@@ -168,6 +172,17 @@ class Transaction(Base):
 
     mass_before_g: Mapped[float | None] = mapped_column(Float)
     mass_after_g: Mapped[float | None] = mapped_column(Float)
+
+    # Audit trail for conservative uncertainty propagation.
+    quantity_uncertainty_before: Mapped[float | None] = mapped_column(Float)
+    quantity_uncertainty_after: Mapped[float | None] = mapped_column(Float)
+    # New measurement error is independent of the signed change in batch error.
+    quantity_uncertainty_introduced: Mapped[float | None] = mapped_column(Float)
+    mass_uncertainty_introduced_g: Mapped[float | None] = mapped_column(Float)
+    quantity_uncertainty_delta: Mapped[float | None] = mapped_column(Float)
+    mass_uncertainty_before_g: Mapped[float | None] = mapped_column(Float)
+    mass_uncertainty_after_g: Mapped[float | None] = mapped_column(Float)
+    mass_uncertainty_delta_g: Mapped[float | None] = mapped_column(Float)
 
     source: Mapped[str] = mapped_column(
         String(50),
