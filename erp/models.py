@@ -82,6 +82,9 @@ class Batch(Base):
     mass_g: Mapped[float | None] = mapped_column(Float)
     mass_uncertainty_g: Mapped[float | None] = mapped_column(Float)
 
+    # Batch-specific brand (a product can have batches from different brands)
+    brand: Mapped[str | None] = mapped_column(String(120))
+
     # Dates and shelf life
     acquired_on: Mapped[date | None] = mapped_column(Date)
     # Legacy effective expiry retained for compatibility with existing workflows.
@@ -235,3 +238,17 @@ class ProductReview(Base):
     suggestions: Mapped[dict] = mapped_column(JSON)
     applied: Mapped[dict] = mapped_column(JSON)
     reviewed_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
+class ConversionMeasurement(Base):
+    """A household observation used to improve a product conversion factor."""
+    __tablename__ = 'conversion_measurements'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey('products.id'), index=True)
+    measurement_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    units_count: Mapped[float] = mapped_column(Float, nullable=False)
+    total_mass_g: Mapped[float] = mapped_column(Float, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(40), default='household_measurement')
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    product: Mapped['Product'] = relationship()

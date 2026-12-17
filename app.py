@@ -1,16 +1,20 @@
 import os
 import json
+import uuid
+from pathlib import Path
+from flask import session
 from erp.recipes import create_recipe, get_recipe, list_recipes
 from datetime import date
 from flask import Flask, render_template, request, redirect, url_for, flash
 from sqlalchemy import select, inspect, text
 from sqlalchemy.orm import selectinload
 from erp.database import Base, engine, SessionLocal
-from erp.models import Product, Batch, Transaction, TransactionType
+from erp.models import Product, Batch, Transaction, TransactionType, ConversionMeasurement
 from erp.inventory import create_product_with_stock, set_package_status
 from erp.inventory import add_stock, consume_stock, discard_stock, correct_stock, move_stock
 from erp.logging_config import setup_logging
 from erp.expiry import assess_expiry
+from erp.receipt_web import extract_receipt
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('HOMERP_SECRET_KEY') or os.urandom(32)
@@ -56,6 +60,7 @@ def edit_batch_details(batch_id):
             batch.use_by_date = parsed('use_by_date')
             batch.estimated_expiry_date = parsed('estimated_expiry_date')
             batch.review_date = parsed('review_date')
+            batch.brand = request.form.get('brand', '').strip() or None
             storage = request.form.get('storage_location') or None
             if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
                 raise ValueError('Select a valid storage location.')
@@ -81,18 +86,57 @@ def edit_batch_details(batch_id):
 
 @app.post('/batch/<int:batch_id>/toggle-open')
 def toggle_batch_open(batch_id):
+    transaction_id = None
+    product_id = None
     try:
         with SessionLocal.begin() as session:
             batch = session.get(Batch, batch_id)
             if batch is None:
                 raise ValueError('Batch not found.')
-            batch.is_opened = not bool(batch.is_opened)
-            batch.opened_on = date.today() if batch.is_opened else None
-        flash('Package status updated.', 'success')
+            if batch.is_opened:
+                raise ValueError('This package is already open. To correct its status, use Edit batch details.')
+            before = {'is_opened': batch.is_opened, 'opened_on': batch.opened_on.isoformat() if batch.opened_on else None}
+            batch.is_opened = True
+            batch.opened_on = date.today()
+            after = {'is_opened': True, 'opened_on': batch.opened_on.isoformat()}
+            tx = Transaction(batch_id=batch.id, transaction_type='package_status', quantity_before=batch.quantity,
+                quantity_after=batch.quantity, quantity_delta=0, quantity_unit=batch.quantity_unit,
+                state_before=before, state_after=after, source='manual', note='Package marked opened')
+            session.add(tx); session.flush(); transaction_id = tx.id; product_id = batch.product_id
+        flash(f'Package status updated.|{transaction_id}', 'package_toggle')
     except Exception as exc:
         logger.exception('Package toggle failed')
         flash(str(exc) if isinstance(exc, ValueError) else 'Package update failed.', 'error')
-    return redirect(request.referrer or url_for('inventory'))
+    target = url_for('inventory', expanded=product_id) + f'#product-{product_id}' if product_id else url_for('inventory')
+    return redirect(target)
+
+
+@app.post('/batch/package-open/undo/<int:transaction_id>')
+def undo_package_open(transaction_id):
+    product_id = None
+    try:
+        with SessionLocal.begin() as session:
+            tx = session.get(Transaction, transaction_id)
+            if tx is None or tx.transaction_type != 'package_status' or tx.note != 'Package marked opened':
+                raise ValueError('That package-opening action can no longer be undone.')
+            batch = session.get(Batch, tx.batch_id)
+            if batch is None:
+                raise ValueError('Batch no longer exists.')
+            expected = tx.state_after or {}
+            current = {'is_opened': bool(batch.is_opened), 'opened_on': batch.opened_on.isoformat() if batch.opened_on else None}
+            if current != expected:
+                raise ValueError('The package has since been changed, so this action cannot be undone.')
+            before = tx.state_before or {}
+            batch.is_opened = before.get('is_opened')
+            batch.opened_on = date.fromisoformat(before['opened_on']) if before.get('opened_on') else None
+            product_id = batch.product_id
+            tx.note = 'Package opening undone'
+        flash('Package opening undone.', 'success')
+    except Exception as exc:
+        logger.exception('Undo package opening failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Undo failed.', 'error')
+    target = url_for('inventory', expanded=product_id) + f'#product-{product_id}' if product_id else url_for('inventory')
+    return redirect(target)
 
 
 @app.post('/adjust/<int:batch_id>')
@@ -131,6 +175,7 @@ def add():
             batch = session.get(Batch, batch_id)
             batch.best_before_date = date.fromisoformat(bb) if bb else None
             batch.use_by_date = date.fromisoformat(use_by) if use_by else None
+            batch.brand = request.form.get('brand', '').strip() or None
             batch.expiry_type = 'use_by' if use_by else 'best_before' if bb else None
         flash('New batch added.', 'success')
     except Exception as exc:
@@ -159,6 +204,7 @@ def add_product():
             batch = session.get(Batch, batch_id)
             batch.best_before_date = date.fromisoformat(bb) if bb else None
             batch.use_by_date = date.fromisoformat(use_by) if use_by else None
+            batch.brand = request.form.get('brand', '').strip() or None
             batch.expiry_type = 'use_by' if use_by else 'best_before' if bb else None
         flash(f'{name} added to inventory.', 'success')
     except Exception as exc:
@@ -340,11 +386,113 @@ def supermarket_page():
     groups, checked = shopping.department_groups()
     return render_template('supermarket.html', groups=groups, checked=checked, remaining=sum(len(rows) for _,rows in groups))
 
+
+@app.route('/receipts', methods=['GET','POST'])
+def receipt_page():
+    pending_dir = Path(app.root_path) / 'data' / 'pending_receipts'
+    pending_dir.mkdir(parents=True, exist_ok=True)
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action == 'scan':
+            upload = request.files.get('receipt_file') or request.files.get('receipt_camera')
+            if not upload or not upload.filename:
+                flash('Choose a receipt image.', 'error')
+                return redirect(url_for('receipt_page'))
+            suffix = Path(upload.filename).suffix.lower()
+            if suffix not in {'.jpg','.jpeg','.png','.webp'}:
+                flash('Please upload a JPG, PNG or WEBP receipt image.', 'error')
+                return redirect(url_for('receipt_page'))
+            token = uuid.uuid4().hex
+            image_path = pending_dir / f'{token}{suffix}'
+            upload.save(image_path)
+            try:
+                receipt = extract_receipt(image_path)
+                (pending_dir / f'{token}.json').write_text(json.dumps(receipt, ensure_ascii=False), encoding='utf-8')
+                image_path.unlink(missing_ok=True)
+                session['pending_receipt'] = token
+                flash(f"Read {len(receipt['items'])} receipt lines. Review matches before stocking.", 'success')
+                return redirect(url_for('receipt_page'))
+            except Exception as exc:
+                logger.exception('Receipt scan failed')
+                image_path.unlink(missing_ok=True)
+                flash(f'Receipt scan failed: {exc}', 'error')
+                return redirect(url_for('receipt_page'))
+        token = request.form.get('token')
+        if not token or token != session.get('pending_receipt'):
+            flash('Receipt review expired. Please upload the receipt again.', 'error')
+            return redirect(url_for('receipt_page'))
+        json_path = pending_dir / f'{token}.json'
+        if not json_path.exists():
+            flash('Receipt review could not be found.', 'error')
+            return redirect(url_for('receipt_page'))
+        if action == 'discard':
+            json_path.unlink(missing_ok=True); session.pop('pending_receipt', None)
+            flash('Receipt review discarded.', 'success')
+            return redirect(url_for('receipt_page'))
+        if action == 'commit':
+            receipt = json.loads(json_path.read_text(encoding='utf-8'))
+            from erp.inventory import _create_product, _add_batch
+            added = 0
+            try:
+                with SessionLocal.begin() as db:
+                    for idx, item in enumerate(receipt['items']):
+                        if str(idx) not in request.form.getlist('include'): continue
+                        product_value=request.form.get(f'product_{idx}','').strip()
+                        new_name=request.form.get(f'new_name_{idx}','').strip()
+                        brand=request.form.get(f'brand_{idx}','').strip() or None
+                        qraw=request.form.get(f'quantity_{idx}','').strip()
+                        unit=request.form.get(f'unit_{idx}','').strip()
+                        if not qraw or float(qraw)<=0: raise ValueError(f"Enter a positive quantity for {item['receipt_text']}.")
+                        quantity=float(qraw)
+                        if product_value:
+                            product=db.get(Product,int(product_value))
+                            if product is None: raise ValueError('Selected product no longer exists.')
+                        else:
+                            if not new_name: raise ValueError(f"Choose an existing product or name the new product for {item['receipt_text']}.")
+                            product=db.scalar(select(Product).where(Product.name.ilike(new_name)))
+                            if product is None: product=_create_product(db,new_name,unit,request.form.get(f'storage_{idx}'))
+                        note=f"Receipt: {receipt.get('retailer') or 'unknown retailer'}"
+                        if item.get('price_cents') is not None: note+=f" · {receipt.get('currency','AUD')} {item['price_cents']/100:.2f}"
+                        extra=request.form.get(f'note_{idx}','').strip()
+                        if extra: note+=' · '+extra
+                        batch_id=_add_batch(db,product,quantity,unit,acquired_on=date.fromisoformat(receipt['acquired_on']) if receipt.get('acquired_on') else date.today(),
+                            storage_location=request.form.get(f'storage_{idx}') or 'cupboard',source='receipt',note=note,is_opened=False)
+                        batch=db.get(Batch,batch_id); batch.brand=brand; batch.expiry_source='receipt'
+                        added+=1
+                json_path.unlink(missing_ok=True); session.pop('pending_receipt',None)
+                flash(f'Added {added} receipt items to inventory.','success')
+                return redirect(url_for('inventory'))
+            except Exception as exc:
+                logger.exception('Receipt stocking failed'); flash(str(exc),'error')
+                return redirect(url_for('receipt_page'))
+    token=session.get('pending_receipt'); receipt=None; products=[]
+    if token:
+        path=pending_dir/f'{token}.json'
+        if path.exists():
+            receipt=json.loads(path.read_text(encoding='utf-8'))
+            with SessionLocal() as db: products=db.scalars(select(Product).order_by(Product.name)).all()
+    return render_template('receipt.html',receipt=receipt,products=products,token=token)
+
+
+
+
+@app.post('/products/<int:product_id>/measurements/unit-mass')
+def save_unit_mass_measurement(product_id):
+    try:
+        from erp.measurements import record_unit_mass
+        result = record_unit_mass(product_id, request.form.get('units_count', ''),
+                                  request.form.get('total_mass_g', ''), request.form.get('note'))
+        flash(f"Measurement saved. {result['measurement_count']} measurement(s), {result['average_unit_mass_g']:.1f} g per unit.", 'success')
+    except Exception as exc:
+        logger.exception('Conversion measurement failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Could not save measurement.', 'error')
+    return redirect(request.referrer or url_for('inventory_management'))
+
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
         columns = {c['name'] for c in inspect(conn).get_columns('batches')}
-        additions = {'retained_kind':'VARCHAR(30)', 'best_before_date':'DATE', 'use_by_date':'DATE', 'estimated_expiry_date':'DATE', 'review_date':'DATE'}
+        additions = {'retained_kind':'VARCHAR(30)', 'best_before_date':'DATE', 'use_by_date':'DATE', 'estimated_expiry_date':'DATE', 'review_date':'DATE', 'brand':'VARCHAR(120)'}
         for name, sql_type in additions.items():
             if name not in columns:
                 conn.execute(text(f'ALTER TABLE batches ADD COLUMN {name} {sql_type}'))
