@@ -69,7 +69,7 @@ def snapshot(product, batches):
             values[name] = value.isoformat() if hasattr(value, 'isoformat') else value
         return values
     return dict(product=fields(product, 'name unit_mass_g unit_mass_uncertainty_g density_g_ml density_uncertainty_g_ml measurement_uncertainty') if product else None,
-                batches=[fields(b, 'id quantity quantity_unit quantity_uncertainty mass_g mass_uncertainty_g storage_location is_opened expiry_date use_by_date best_before_date estimated_expiry_date review_date updated_at')
+                batches=[fields(b, 'id product_id quantity quantity_unit quantity_uncertainty mass_g mass_uncertainty_g storage_location is_opened expiry_date use_by_date best_before_date estimated_expiry_date review_date updated_at')
                          for b in batches if b.quantity is None or b.quantity > 0])
 
 
@@ -94,7 +94,7 @@ def measure(s, item_id, batch_id, quantity):
         raise ValueError('Unknown stock check')
     old = next((b for b in item.prediction['batches'] if b['id'] == batch_id), None)
     batch = s.get(Batch, batch_id)
-    if (not old or not batch or batch.product_id != item.product_id or
+    if (not old or not batch or batch.product_id != old.get('product_id', item.product_id) or
             batch.quantity != old['quantity'] or batch.quantity_unit != old['quantity_unit']
             or batch.updated_at.isoformat() != old['updated_at']):
         raise ValueError('Stock has changed. Refresh the plan before measuring.')

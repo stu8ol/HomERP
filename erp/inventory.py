@@ -456,7 +456,9 @@ def change_stock_in_session(session, batch_id, quantity, unit, transaction_type,
     q_unc_before = batch.quantity_uncertainty
     m_unc_before = batch.mass_uncertainty_g
 
-    converted = float(Q(quantity, unit).to(batch.quantity_unit).magnitude)
+    from erp.conversions import convert
+    conversion = convert(quantity, unit, batch.quantity_unit, batch.product, batch)
+    converted = conversion['quantity']
     method = _measurement_method(batch.product, source, unit, measurement_method)
 
     if transaction_type == TransactionType.CORRECT:
@@ -480,7 +482,7 @@ def change_stock_in_session(session, batch_id, quantity, unit, transaction_type,
             )
         transaction_u = (
             abs(float(uncertainty)) if uncertainty is not None
-            else transaction_uncertainty(converted, batch.product, method)
+            else transaction_uncertainty(converted, batch.product, method, conversion["relative_uncertainty"])
         )
         q_unc_after = _linear_add(q_unc_before, transaction_u)
 

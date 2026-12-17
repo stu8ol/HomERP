@@ -1,1 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ recipe.name }}</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body><main><header><div class="homer-heading"><h1>{{ recipe.name }}</h1><img class="homer-icon" src="{{ url_for('static', filename='homer.webp') }}" alt="Homer" width="56" height="56"></div><p><a href="{{ url_for('recipes_page') }}">Recipes</a> · <a href="{{ url_for('inventory') }}">Inventory</a></p></header>{% for category,message in get_flashed_messages(with_categories=true) %}<p class="message {{ category }}">{{ message }}</p>{% endfor %}<p>{{ recipe.description or '' }}</p>{% if recipe.servings %}<p>{{ '%g'|format(recipe.servings) }} servings</p>{% endif %}<p><a href="{{ url_for('cook_page',recipe_id=recipe_id) }}">Cook recipe</a> · <a href="{{ url_for('edit_recipe',recipe_id=recipe_id) }}">Edit recipe</a></p><h2>Ingredients</h2><section class="card">{% for i in recipe.ingredients %}<p>{{ '%g'|format(i.quantity) if i.quantity is not none else '' }} {{ i.quantity_unit or '' }} <strong>{{ i.ingredient_name }}</strong>{% if i.preparation %}, {{ i.preparation }}{% endif %}{% if i.is_optional %} (optional){% endif %}<br><small>{{ 'Matched to inventory' if i.product_id is not none else 'Not linked to a product' }}</small></p>{% endfor %}</section>{% if recipe.method %}<h2>Method</h2><p style="white-space:pre-wrap">{{ recipe.method }}</p>{% endif %}{% if recipe.source_url or recipe.source_name %}<p>Source: {{ recipe.source_name or '' }} {{ recipe.source_url or '' }}</p>{% endif %}</main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ recipe.name }}</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body><main><header><div class="homer-heading"><h1>{{ recipe.name }}</h1><img class="homer-icon" src="{{ url_for('static', filename='homer.webp') }}" alt="Homer" width="56" height="56"></div><p><a href="{{ url_for('recipes_page') }}">Recipes</a> · <a href="{{ url_for('inventory') }}">Inventory</a></p></header>{% for category,message in get_flashed_messages(with_categories=true) %}<p class="message {{ category }}">{{ message }}</p>{% endfor %}<p>{{ recipe.description or '' }}</p>{% if recipe.servings %}<p>{{ '%g'|format(recipe.servings) }} servings</p>{% endif %}<p><a href="{{ url_for('cook_page',recipe_id=recipe_id) }}">Cook recipe</a> · <a href="{{ url_for('edit_recipe',recipe_id=recipe_id) }}">Edit recipe</a></p><h2>Ingredients</h2>
+<label>Display in<select id="display"><option value="">Original units</option>{% for u in kitchen_units %}<option>{{u}}</option>{% endfor %}</select></label>
+<p class="muted">≈ uses an estimate. Unavailable conversions keep the original unit. Australian measures use au_tsp (5 ml), au_tbsp (20 ml) and au_cup (250 ml). Bare spoon and cup units use US measures.</p>
+<section class="card">{% for i in recipe.ingredients %}
+<article>{% set opts=choices[loop.index0] %}{% set match=matches[loop.index0] %}
+<strong>{{ i.ingredient_name }}</strong>{% if i.preparation %}, {{ i.preparation }}{% endif %}{% if i.is_optional %} (optional){% endif %}
+{% if i.quantity is not none %}
+<select class="amount" aria-label="Display {{i.ingredient_name}}">
+<option value="">{{ '%g'|format(i.quantity) }} {{i.quantity_unit}} · original</option>
+{% for u,c in opts.items() %}<option value="{{u}}">{{'≈ ' if c.estimated}}{{'%.5g'|format(c.quantity)}} {{u}}</option>{% endfor %}
+</select><small></small>{% else %} · To taste{% endif %}
+<p class="muted">{{match.product_name if match.relationship in ['identity','alias'] else 'No confirmed product'}}{% if opts and ('g' not in opts or 'ml' not in opts or 'item' not in opts) %} · <a href="/inventory/manage">Check density or item weight</a>{% endif %}</p>
+</article>{% endfor %}</section>
+<script>
+const amounts=document.querySelectorAll('.amount');
+for(const field of amounts)field.onchange=()=>field.nextElementSibling.textContent='';
+document.getElementById('display').onchange=function(){
+ for(const field of amounts){
+  field.value=this.value;
+  const missing=field.selectedIndex<0;
+  if(missing)field.selectedIndex=0;
+  field.nextElementSibling.textContent=missing?'Cannot convert to '+this.value:'';
+ }
+};
+</script>{% if recipe.method %}<h2>Method</h2><p style="white-space:pre-wrap">{{ recipe.method }}</p>{% endif %}{% if recipe.source_url or recipe.source_name %}<p>Source: {{ recipe.source_name or '' }} {{ recipe.source_url or '' }}</p>{% endif %}</main></body></html>

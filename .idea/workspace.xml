@@ -4,20 +4,31 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Updated to do correct uncertainty handling and warnings when stock is low">
-      <change afterPath="$PROJECT_DIR$/erp/history.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/static/history.js" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_history.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="About to move to meal planning">
+      <change afterPath="$PROJECT_DIR$/erp/milk.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/erp/planner.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/plan.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_plan_units.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/assessment.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/assessment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/conversions.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/conversions.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/cooking.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/cooking.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/history.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/history.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/inventory.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/matching.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/matching.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/quantity.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/quantity.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/shopping.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/shopping.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/static/history.js" beforeDir="false" afterPath="$PROJECT_DIR$/static/history.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/inventory.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/inventory_manage.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory_manage.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/recipe_detail.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipe_detail.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/recipes.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipes.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/shopping.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/shopping.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/supermarket.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/supermarket.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_inventory.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_inventory.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -208,7 +219,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797498581976</updated>
     </task>
-    <option name="localTasksCounter" value="16" />
+    <task id="LOCAL-00016" summary="About to move to meal planning">
+      <option name="closed" value="true" />
+      <created>1797547619801</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1797547619801</updated>
+    </task>
+    <option name="localTasksCounter" value="17" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -227,6 +246,7 @@
     <MESSAGE value="mid changing prompt" />
     <MESSAGE value="Changed enrichment prompt approach and this sorted a lot of conversion factor issues, allowing for better recipe behaviour." />
     <MESSAGE value="Updated to do correct uncertainty handling and warnings when stock is low" />
-    <option name="LAST_COMMIT_MESSAGE" value="Updated to do correct uncertainty handling and warnings when stock is low" />
+    <MESSAGE value="About to move to meal planning" />
+    <option name="LAST_COMMIT_MESSAGE" value="About to move to meal planning" />
   </component>
 </project>

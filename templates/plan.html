@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five-day plan · HomERP</title><link rel="stylesheet" href="/static/style.css">
+<style>
+.day{display:grid;grid-template-columns:7em 1fr;gap:12px;padding:12px 0;border-top:1px solid #dae5dd}
+.day button{width:auto;min-height:34px;padding:5px 12px}
+.day div{min-width:0;overflow-wrap:anywhere}
+.line{margin-bottom:10px} .line button{margin-left:6px}
+#editor{scroll-margin-top:10px} #editor select{max-width:100%}
+@media(max-width:540px){.day{grid-template-columns:5.5em 1fr;gap:6px}}
+</style><main><header><h1>Five-day plan</h1><p><a href="/">Inventory</a> · <a href="/recipes">Recipes</a> · <a href="/shopping">Shopping</a></p></header>
+{% for message in get_flashed_messages() %}<p class="message error">{{message}}</p>{% endfor %}
+<form><label>Starting on<input type="date" name="start" value="{{days[0]}}" required></label><button>Show five days</button></form>
+<section class="card" id="editor"><h2 id="heading">Add a meal or snack</h2>
+<form method="post" id="entry"><input type="hidden" name="id">
+<label>Day<select name="day">{% for d in days %}<option value="{{d}}">{{d.strftime('%a %d %b')}}</option>{% endfor %}</select></label>
+<label>Meal<select name="slot">{% for slot in slots %}<option>{{slot}}</option>{% endfor %}</select></label>
+<label>Food<select name="food" required><optgroup label="Recipes">{% for r in recipes %}<option value="recipe-{{r.id}}">{{r.name}}{% if r.servings %} · serves {{r.servings}}{% endif %}</option>{% endfor %}</optgroup>
+<optgroup label="Products">{% for p in products %}<option value="product-{{p.id}}" data-unit="{{p.preferred_unit}}">{{p.name}}</option>{% endfor %}</optgroup></select></label>
+<label><span id="measure">Recipe multiplier</span><input type="number" name="amount" min="0.000001" step="any" value="1" required></label>
+<label id="units">Unit<select name="unit">{% for u in kitchen_units %}<option>{{u}}</option>{% endfor %}</select></label>
+<label>Consecutive days<select name="repeat"></select></label>
+<button name="action" value="save">Save to plan</button><button type="button" onclick="location.reload()">Reset</button></form></section>
+<p>Planning leaves stock unchanged. The shopping list includes every entry in these five days. It replaces previous recipe lines and keeps manual additions.</p>
+<form method="post"><button name="action" value="shopping" {% if not entries %}disabled{% endif %}>Build shopping list · {{entries|length}} entries</button></form>
+{% for d in days %}<section class="card"><h2>{{d.strftime('%A %d %B')}}</h2>
+{% for slot in slots %}<div class="day"><strong>{{slot}}</strong><div>
+{% for e in entries if e.day==d and e.slot==slot %}
+{% set key=('recipe-' ~ e.recipe_id) if e.recipe_id else ('product-' ~ e.product_id) %}
+<div class="line">{{names[key]}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}
+{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount)}}">Cook</a>{% endif %}
+<form method="post" style="display:inline"><input type="hidden" name="id" value="{{e.id}}">
+<button type="button" onclick="fill('{{d}}','{{slot}}','{{key}}',{{e.amount}},'{{e.unit or ''}}',{{e.id}})">Edit</button>
+<button name="action" value="remove">Remove</button></form></div>{% endfor %}
+<button type="button" onclick="fill('{{d}}','{{slot}}')">+ Add</button></div></div>{% endfor %}</section>{% endfor %}
+<script>
+const fields=document.getElementById('entry').elements;
+function refresh(){
+ const choice=fields.food.selectedOptions[0], product=fields.food.value.startsWith('product-');
+ document.getElementById('units').hidden=!product;
+ document.getElementById('measure').textContent=product?'Quantity':'Recipe multiplier (1 = full recipe)';
+ fields.unit.closest("label").style.display=product?"":"none";
+ if(product){fields.unit.value=choice.dataset.unit;if(!fields.unit.value)fields.unit.value='item'}
+}
+function repeats(){
+ fields.repeat.replaceChildren();
+ for(let i=1;i<=5-fields.day.selectedIndex;i++)fields.repeat.add(new Option(i,i));
+}
+function fill(day,slot,food,amount=1,unit,id=''){
+ fields.day.value=day;fields.slot.value=slot;fields.namedItem('id').value=id;
+ if(food)fields.food.value=food;
+ repeats();refresh();fields.amount.value=amount;if(unit)fields.unit.value=unit;
+ document.getElementById('heading').textContent=id?'Edit entry':'Add a meal or snack';
+ document.getElementById('editor').scrollIntoView();fields.food.focus();
+}
+fields.day.onchange=repeats;fields.food.onchange=refresh;repeats();refresh();
+</script></main></html>

@@ -262,7 +262,10 @@ def recipe_detail(recipe_id):
         abort(404)
     with SessionLocal.begin() as db:
         history.event(db, 'recipe_opened', recipe_id=recipe_id)
-    return render_template('recipe_detail.html', recipe=recipe, recipe_id=recipe_id)
+    rows = recipe['ingredients']
+    matches = match_ingredients(rows, use_ai=False)
+    return render_template('recipe_detail.html', recipe=recipe, recipe_id=recipe_id,
+                           choices=display_options(rows, matches), matches=matches)
 
 
 from flask import jsonify
@@ -367,6 +370,48 @@ def cook_interpret():
         logger.exception('Interpretation failed'); return jsonify(error=str(exc)),400
 
 from erp import shopping, history
+from erp.planner import planner
+from erp.conversions import DISPLAY_UNITS, display_options, convert
+from erp.milk import kind
+app.register_blueprint(planner)
+app.jinja_env.globals.update(kitchen_units=DISPLAY_UNITS, milk_kind=kind)
+
+
+@app.post('/products/<int:pid>/density')
+def density(pid):
+    import math
+    try:
+        value = float(request.form['density'])
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError()
+        with SessionLocal.begin() as db:
+            product = db.get(Product, pid)
+            if not product:
+                raise ValueError()
+            product.density_g_ml = value
+            product.density_uncertainty_g_ml = None
+            from erp.models import ProductReview
+            review = db.get(ProductReview, pid)
+            if review:
+                review.applied = {k:v for k,v in review.applied.items() if not k.startswith('density')}
+        flash('Density saved.', 'success')
+    except ValueError:
+        flash('Enter a positive density in g/ml.', 'error')
+    return redirect(url_for('inventory_management'))
+
+
+@app.post('/cook/translate')
+def translate():
+    d = request.get_json()
+    try:
+        with SessionLocal() as db:
+            product = db.get(Product, d['product_id']) if d.get('product_id') else None
+            return jsonify(convert(d['quantity'], d['unit'], d['target'], product))
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        return jsonify(error='Check the unit spelling.'), 400
+
 
 @app.route('/shopping', methods=['GET','POST'])
 def shopping_page():
@@ -555,8 +600,13 @@ def check_stock(item_id):
             item = db.get(history.Item, item_id)
             if not item or item.decision != 'check':
                 return jsonify(error='Unknown stock check'), 404
-            return jsonify(batches=[{k: b[k] for k in ('id', 'storage_location', 'quantity_unit')}
-                                    for b in item.prediction['batches'] if b['quantity']])
+            batches = []
+            for b in item.prediction['batches']:
+                if b['quantity']:
+                    product = db.get(Product, b.get('product_id', item.product_id))
+                    batches.append(dict(id=b['id'], storage_location=b['storage_location'],
+                                        quantity_unit=b['quantity_unit'], name=product.name if product else ''))
+            return jsonify(batches=batches)
     except (KeyError, ValueError, TypeError) as exc:
         return jsonify(error=str(exc)), 400
 

@@ -65,14 +65,21 @@ def suggest_alternatives(items, stock):
         return {}
 
 
-def generate(plans):
-    ingredients=[]
+from erp.milk import candidates, kind
+
+
+def generate(plans, extras=()):
+    ingredients=list(extras)
     for rid, multiplier in plans:
         r=get_recipe(int(rid)); scale=positive(multiplier)
         for i in r['ingredients']:
             if i.get('is_optional') or normalize(i['ingredient_name']) in {'water','tap water','cold water','hot water','boiling water','warm water'}: continue
             ingredients.append({**i, 'quantity':None if i['quantity'] is None else i['quantity']*scale})
-    matches=match_ingredients(ingredients) if ingredients else []
+    try:
+        matches=match_ingredients(ingredients) if ingredients else []
+    except Exception:
+        logger.exception('Falling back to local shopping matches')
+        matches=match_ingredients(ingredients, use_ai=False)
     with SessionLocal.begin() as s:
         products={p.id:p for p in s.scalars(select(Product))}
         batches={pid:[] for pid in products}
@@ -85,6 +92,8 @@ def generate(plans):
             name=i['ingredient_name']; qty=i['quantity']; unit=i['quantity_unit']
             pid=m['product_id'] if m.get('relationship') in ('identity','alias') else None
             alternative=m['product_id'] if not pid else None
+            if not pid and m.get('method')=='dairy':
+                pid,alternative=alternative,None
             p=products.get(pid)
             for g in groups:
                 if (pid or normalize(name))!=(g['pid'] or normalize(g['name'])): continue
@@ -100,7 +109,9 @@ def generate(plans):
         for g in groups:
             name,pid,qty,unit,alt=(g[k] for k in ('name','pid','qty','unit','alternative'))
             required=qty; notes=[]; missing_conversion=False
-            prediction = history.snapshot(products.get(pid), batches.get(pid, []))
+            pool = (candidates(products[pid], (b for group in batches.values() for b in group))
+                    if pid and kind(products[pid].name) else batches.get(pid, []))
+            prediction = history.snapshot(products.get(pid), pool)
             prediction['allocations'] = []
             observation = history.record(s, assessment,
                 dict(name=name, product_id=pid, quantity=required, unit=unit),
@@ -111,19 +122,20 @@ def generate(plans):
                     # Check combined coverage, including spare stock in later batches.
                     covered = 0.0
                     safe_coverage = 0.0
-                    for b in batches[pid]:
+                    substitutes = set()
+                    for b in pool:
                         if required <= 1e-8 or safe_coverage + 1e-8 >= required: break
                         if not usable_for_normal_allocation(b): continue
                         avail=remaining.setdefault(b.id,b.quantity or 0)
                         stock_uncertainty=remaining_uncertainty.setdefault(
                             b.id,b.quantity_uncertainty if b.quantity_uncertainty is not None else 0.0)
                         if avail<=0: continue
-                        try: conversion=convert(required,unit,b.quantity_unit,p,b)
+                        try: conversion=convert(required,unit,b.quantity_unit,b.product,b)
                         except Exception: missing_conversion=True; continue
                         need=conversion['quantity']
                         if need<=0: continue
                         method=measurement_method_for_unit(unit)
-                        measurement_fraction=measurement_uncertainty_fraction(p,method)
+                        measurement_fraction=measurement_uncertainty_fraction(b.product,method)
                         rel_uncertainty=(conversion.get('relative_uncertainty') or 0.0)+measurement_fraction
                         conservative_avail=max(0.0,avail-stock_uncertainty)
                         covered += required * avail / need
@@ -134,16 +146,20 @@ def generate(plans):
                             measurement_fraction=measurement_fraction))
                         if take <= 0:
                             continue
-                        transaction_u=transaction_uncertainty(take,p,method,conversion.get('relative_uncertainty',0.0))
+                        if b.product_id != pid or (kind(name) and kind(name) != kind(p.name)):
+                            substitutes.add(b.product.name)
+                        transaction_u=transaction_uncertainty(take,b.product,method,conversion.get('relative_uncertainty',0.0))
                         remaining[b.id]-=take
                         remaining_uncertainty[b.id]=stock_uncertainty+transaction_u
                         qty = max(0.0, qty - required * take / need)
-                    if safe_coverage + 1e-8 < required <= covered + 1e-8:
+                    if substitutes:
+                        notes.append('Confirm use of ' + ', '.join(sorted(substitutes)))
+                    if (substitutes or safe_coverage + 1e-8 < required) and required <= covered + 1e-8:
                         observation.decision = 'check'
                         checks.append(ShoppingItem(history_id=observation.id,
                             name=name, product_id=pid, quantity=required, unit=unit,
                             source='stock_check', checked=False,
-                            note='Please check how much is left before shopping.'
+                            note=' '.join(notes + ['Please check how much is left before shopping.'])
                         ))
                         continue
                     notes.append(f'Required {required:.4g} {unit}; allocated {required-qty:.4g} {unit}')
@@ -165,6 +181,7 @@ def generate(plans):
             ctx=contexts[idx]; item=items[idx]
             for pid in dict.fromkeys(ids):
                 if pid in (ctx['product_id'],ctx['alternative']): continue
+                if kind(ctx['name']) and not kind(products[pid].name): continue
                 detail=stock_description(products[pid],batches[pid])
                 if detail: item.note+='; Possible alternative: '+detail
         for old in s.scalars(select(ShoppingItem).where(ShoppingItem.source.in_(['recipe', 'stock_check']))):

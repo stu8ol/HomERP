@@ -58,7 +58,7 @@ function observeStock(node, id, surface, check, target) {
                 const form=document.createElement('form'), label=document.createElement('label');
                 const input=document.createElement('input'), save=document.createElement('button');
                 const status=document.createElement('p');
-                label.textContent='Batch '+b.id+' · '+(b.storage_location||'')+' · Total remaining ('+b.quantity_unit+')';
+                label.textContent=(b.name?b.name+' · ':'')+'Batch '+b.id+' · '+(b.storage_location||'')+' · Total remaining ('+b.quantity_unit+')';
                 input.type='number'; input.step='any'; input.min='0'; input.required=true;
                 label.append(input);
                 save.textContent='Save count';

@@ -1,7 +1,7 @@
 import math
 
 import pytest
-from pint.errors import DimensionalityError
+
 from sqlalchemy import create_engine, event, select, func
 from sqlalchemy.orm import sessionmaker
 
@@ -145,7 +145,7 @@ def test_unknown_batch(db):
 
 def test_incompatible_units(db):
     bid = inventory.add_stock(2, 1000, 'g')
-    with pytest.raises(DimensionalityError):
+    with pytest.raises(ValueError, match="Missing density or item mass"):
         inventory.consume_stock(bid, 100, 'ml')
     assert snapshot(db, bid) == (1000, 1000)
     assert counts(db) == (1, 1)

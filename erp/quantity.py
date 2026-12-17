@@ -25,7 +25,7 @@ class Quantity:
     def from_value(cls, value, unit: str):
         if isinstance(value, (list, tuple)):
             value = np.asarray(value)
-        return cls(Q_(value, unit))
+        return cls(Q_(value, kitchen_unit(unit)))
 
     def __call__(self, unit: str) -> str:
         return fmt(self, unit=unit, fmt_mag='{:g}')
@@ -46,7 +46,7 @@ class Quantity:
         return str(self.q.dimensionality)
 
     def to(self, unit: str):
-        return Quantity(self.q.to(unit))
+        return Quantity(self.q.to(kitchen_unit(unit)))
 
     def __add__(self, other):
         if not isinstance(other, Quantity):
@@ -138,6 +138,15 @@ class Quantity:
         return self.q == other.q
 
     __hash__ = None
+
+
+def kitchen_unit(unit):
+    if not isinstance(unit, str):
+        return unit
+    key = unit.strip().lower()
+    return key if key in {'g','kg','mg','ml','l','item','items','portion','portions',
+                          'au_tsp','au_tbsp','au_cup','tsp','tbsp','cup','cups','oz','lb',
+                          'grams','gram','millilitres','litres'} else unit.strip()
 
 
 def Q(value, unit: str) -> Quantity:

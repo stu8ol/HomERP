@@ -13,6 +13,7 @@ LOW_CONFIDENCE_MESSAGE = "Low-confidence stock: please check the quantity before
 
 from erp import history
 from erp.models import Product
+from erp.milk import candidates, kind
 
 
 def assess(rows, token=None, recipe_id=None):
@@ -36,9 +37,16 @@ def assess(rows, token=None, recipe_id=None):
                 if not pid:
                     issues.append('No matching product')
                 else:
-                    batches = s.query(Batch).filter_by(product_id=pid).all()
+                    product = s.get(Product, pid)
+                    if not product:
+                        raise ValueError('Unknown product')
+                    if kind(product.name) and row.get('allow_split', True):
+                        batches = candidates(product, s.query(Batch).all())
+                    else:
+                        batches = s.query(Batch).filter_by(product_id=pid).all()
                     batches.sort(key=lambda b: (
                         b.storage_location == 'freezer',
+                        b.product_id != pid, not b.is_opened if kind(product.name) else False,
                         (date_fields(b)[0] or date_fields(b)[1] or date_fields(b)[2]) is None,
                         date_fields(b)[0] or date_fields(b)[1] or date_fields(b)[2] or date.max,
                         b.id,
@@ -79,7 +87,9 @@ def assess(rows, token=None, recipe_id=None):
                         if take > 0 and conservative_available + 1e-8 < take + take_uncertainty:
                             low_confidence = True
 
-                        allocations.append(dict(
+                        if b.product_id != pid:
+                            issues.append('Confirm use of ' + b.product.name)
+                        allocations.append(dict(product_name=b.product.name,
                             batch_id=b.id, quantity=take, expected=b.quantity,
                             unit=b.quantity_unit, uncertainty=take_uncertainty,
                         ))

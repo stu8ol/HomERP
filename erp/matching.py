@@ -1,5 +1,6 @@
 """Conservative ingredient identity matching. Suggestions never consume stock."""
 import logging
+from erp.milk import kind
 import unicodedata
 from difflib import SequenceMatcher
 from sqlalchemy import select
@@ -17,6 +18,8 @@ def normalize(name):
 def identity_forms(name):
     """Conservative singular/plural forms for straightforward English nouns."""
     key = normalize(name)
+    if kind(name):
+        return {'dairy:' + kind(name)}
     forms = {key}
     words = key.split()
     if words:
@@ -92,6 +95,11 @@ def match_ingredients(ingredients, *, use_ai=True, ai_request=None):
             result.update(product_id=exact[0], method='exact', relationship='identity', needs_review=False, reason='Canonical name')
         elif not exact and key in aliases:
             result.update(product_id=aliases[key], method='alias', relationship='alias', needs_review=False, reason='Confirmed alias')
+        elif not exact and kind(name):
+            dairy = [pid for pid,p in products.items() if kind(p)]
+            if dairy:
+                result.update(product_id=dairy[0], method='dairy', relationship='substitution',
+                              reason='Different dairy milk; confirm before use')
         else:
             scores = sorted(((SequenceMatcher(None,key,normalize(p)).ratio(),pid) for pid,p in products.items()),reverse=True)
             if scores and scores[0][0]>=.85 and (len(scores)==1 or scores[0][0]-scores[1][0]>=.08):
