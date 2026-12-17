@@ -20,8 +20,12 @@ from erp.inventory import (
 from erp.quantity import Q
 from erp.expiry import date_fields, usable_for_normal_allocation
 
+from erp import history
+
+
 class ShoppingItem(Base):
     __tablename__ = 'shopping_items'
+    history_id: Mapped[str | None] = mapped_column(String(36))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     product_id: Mapped[int | None] = mapped_column(ForeignKey('products.id'))
@@ -74,6 +78,8 @@ def generate(plans):
         batches={pid:[] for pid in products}
         for b in s.scalars(select(Batch).order_by(Batch.id)):
             batches[b.product_id].append(b)
+        assessment = history.begin(s, 'shopping', history.uid(), plans=plans,
+                                   ingredients=ingredients, matches=matches)
         groups=[]
         for i,m in zip(ingredients,matches):
             name=i['ingredient_name']; qty=i['quantity']; unit=i['quantity_unit']
@@ -94,6 +100,11 @@ def generate(plans):
         for g in groups:
             name,pid,qty,unit,alt=(g[k] for k in ('name','pid','qty','unit','alternative'))
             required=qty; notes=[]; missing_conversion=False
+            prediction = history.snapshot(products.get(pid), batches.get(pid, []))
+            prediction['allocations'] = []
+            observation = history.record(s, assessment,
+                dict(name=name, product_id=pid, quantity=required, unit=unit),
+                'enough', prediction, {})
             if pid:
                 p=products[pid]
                 if qty is not None:
@@ -118,6 +129,9 @@ def generate(plans):
                         covered += required * avail / need
                         safe_coverage += required * conservative_avail / (need * (1 + rel_uncertainty))
                         take = min(conservative_avail, need * qty / required)
+                        prediction['allocations'].append(dict(batch_id=b.id, available=avail,
+                            uncertainty=stock_uncertainty, conversion=conversion, take=take,
+                            measurement_fraction=measurement_fraction))
                         if take <= 0:
                             continue
                         transaction_u=transaction_uncertainty(take,p,method,conversion.get('relative_uncertainty',0.0))
@@ -125,7 +139,8 @@ def generate(plans):
                         remaining_uncertainty[b.id]=stock_uncertainty+transaction_u
                         qty = max(0.0, qty - required * take / need)
                     if safe_coverage + 1e-8 < required <= covered + 1e-8:
-                        checks.append(ShoppingItem(
+                        observation.decision = 'check'
+                        checks.append(ShoppingItem(history_id=observation.id,
                             name=name, product_id=pid, quantity=required, unit=unit,
                             source='stock_check', checked=False,
                             note='Please check how much is left before shopping.'
@@ -142,7 +157,8 @@ def generate(plans):
                 if alt in products:
                     detail=stock_description(products[alt],batches[alt])
                     if detail: notes.append('Possible alternative: '+detail)
-                items.append(ShoppingItem(name=name,product_id=pid,quantity=qty,unit=unit,source='recipe',checked=False,note='; '.join(notes)))
+                observation.decision = 'buy' if qty is not None else 'review'
+                items.append(ShoppingItem(history_id=observation.id,name=name,product_id=pid,quantity=qty,unit=unit,source='recipe',checked=False,note='; '.join(notes)))
                 contexts.append(dict(index=len(items)-1,name=name,quantity=qty,unit=unit,product_id=pid,alternative=alt))
         stock=[dict(id=p.id,name=p.name) for p in products.values() if any(b.quantity and b.quantity>0 and usable_for_normal_allocation(b) for b in batches[p.id])]
         for idx,ids in suggest_alternatives(contexts,stock).items():
@@ -151,13 +167,20 @@ def generate(plans):
                 if pid in (ctx['product_id'],ctx['alternative']): continue
                 detail=stock_description(products[pid],batches[pid])
                 if detail: item.note+='; Possible alternative: '+detail
-        for old in s.scalars(select(ShoppingItem).where(ShoppingItem.source.in_(['recipe', 'stock_check']))): s.delete(old)
+        for old in s.scalars(select(ShoppingItem).where(ShoppingItem.source.in_(['recipe', 'stock_check']))):
+            history.event(s, 'list_replaced', assessment.id, old.history_id, line=history.line(old))
+            s.delete(old)
         s.add_all(items + checks)
+        s.flush()
+        for row in items + checks:
+            s.get(history.Item, row.history_id).result = history.line(row)
 
 
 def clear():
     with SessionLocal.begin() as s:
-        for item in s.scalars(select(ShoppingItem)): s.delete(item)
+        for item in s.scalars(select(ShoppingItem)):
+            history.event(s, 'list_cleared', item=item.history_id, line=history.line(item))
+            s.delete(item)
 
 
 def add_manual(name,quantity=None,unit=None):
@@ -165,9 +188,12 @@ def add_manual(name,quantity=None,unit=None):
     if not name or len(name)>200: raise ValueError('Enter an item name')
     with SessionLocal.begin() as s:
         p=s.scalar(select(Product).where(func.lower(Product.name)==name.lower()))
-        s.add(ShoppingItem(name=p.name if p else name,product_id=p.id if p else None,quantity=positive(quantity) if quantity else None,unit=unit or None,source='manual',checked=False))
+        row = ShoppingItem(name=p.name if p else name,product_id=p.id if p else None,quantity=positive(quantity) if quantity else None,unit=unit or None,source='manual',checked=False)
+        s.add(row)
+        s.flush()
+        history.event(s, 'manual_added', line=history.line(row))
 
-def resolve(item_id,action,quantity=None,unit=None,storage=None):
+def resolve(item_id,action,quantity=None,unit=None,storage=None,trip=None):
     with SessionLocal.begin() as s:
         i=s.get(ShoppingItem,item_id)
         if not i: raise ValueError('Unknown shopping item')
@@ -183,6 +209,17 @@ def resolve(item_id,action,quantity=None,unit=None,storage=None):
             _add_batch(s,p,positive(quantity),unit,storage_location=storage or None,source='manual',note='Previously unrecorded stock confirmed from shopping list')
             i.product_id=p.id; i.checked=True; i.note='Existing stock registered; verify quantity covers requirement'
         else: raise ValueError('Unknown action')
+        kind = ('dismissed' if i.source == 'stock_check' else 'removed' if action == 'delete'
+                else 'already_have' if action == 'have' else 'checked' if i.checked else 'unchecked')
+        history.event(s, kind, trip, i.history_id, line=history.line(i))
+
+
+def finish_trip(token):
+    with SessionLocal.begin() as s:
+        if not s.get(history.Trip, token):
+            rows = s.scalars(select(ShoppingItem).where(ShoppingItem.source != 'stock_check'))
+            s.add(history.Trip(id=token, items=[history.line(i) for i in rows]))
+            history.event(s, 'trip_finished', token)
 
 def list_items():
     with SessionLocal() as s:

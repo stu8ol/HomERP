@@ -13,7 +13,7 @@ def catalogue():
         return [dict(id=p.id,name=p.name,unit_mass_g=p.unit_mass_g,unit_mass_uncertainty_g=p.unit_mass_uncertainty_g,density_g_ml=p.density_g_ml,batches=[dict(id=b.id,quantity=b.quantity,unit=b.quantity_unit,storage=b.storage_location,expiry=str(b.expiry_date or '')) for b in p.batches if b.quantity is not None and b.quantity>0]) for p in s.scalars(select(Product).order_by(Product.name))]
 
 
-def execute(recipe_id, inputs, outputs, token):
+def execute(recipe_id, inputs, outputs, token, item_ids=None):
     if not isinstance(token,str) or len(token)!=36:
         raise ValueError('Invalid cook token')
     uuid.UUID(token)
@@ -50,4 +50,7 @@ def execute(recipe_id, inputs, outputs, token):
             _add_batch(s,p,qty,unit,acquired_on=date.today(),storage_location=storage,source='cook',note=note,
                        expiry_date=expiry,retained_kind=kind,expiry_type='estimated' if expiry else None,
                        expiry_source='cook_plan' if expiry else None)
+        from erp import history
+        history.event(s, 'cooked', token, recipe_id=recipe_id, inputs=inputs,
+                      outputs=outputs, item_ids=item_ids or [])
     return token

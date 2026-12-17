@@ -11,12 +11,21 @@ from erp.expiry import date_fields, assess_expiry, usable_for_normal_allocation
 LOW_CONFIDENCE_MESSAGE = "Low-confidence stock: please check the quantity before committing this recipe."
 
 
-def assess(rows):
+from erp import history
+from erp.models import Product
+
+
+def assess(rows, token=None, recipe_id=None):
     remaining = {}
     remaining_uncertainty = {}
     result = []
-    with SessionLocal() as s:
+    with SessionLocal.begin() as s:
+        assessment = history.begin(s, 'cook', token, recipe_id=recipe_id)
         for row in rows:
+            low_confidence = False
+            batches = []
+            before = {}
+            conversions = {}
             allocations, issues, estimates = [], [], []
             qty, pid = row['quantity'], row['product_id']
             if qty is None:
@@ -41,6 +50,8 @@ def assess(rows):
                         batch_uncertainty = remaining_uncertainty.setdefault(
                             b.id, b.quantity_uncertainty if b.quantity_uncertainty is not None else 0.0
                         )
+                        if available > 0:
+                            before[b.id] = dict(available=available, uncertainty=batch_uncertainty)
                         if available <= 0 or left <= 1e-8:
                             continue
                         if not usable_for_normal_allocation(b):
@@ -50,6 +61,7 @@ def assess(rows):
                             c = convert(left, row['unit'], b.quantity_unit, b.product, b)
                         except ValueError:
                             continue
+                        conversions[b.id] = c
                         need = c['quantity']
                         if need <= 0:
                             continue
@@ -90,4 +102,13 @@ def assess(rows):
                 issues=list(dict.fromkeys(issues)),
                 estimates=list(dict.fromkeys(estimates)),
             ))
+            prediction = history.snapshot(s.get(Product, pid) if pid else None, batches)
+            prediction.update(remaining=before, conversions=conversions)
+            decision = ('check' if LOW_CONFIDENCE_MESSAGE in issues else
+                        'short' if any('not allocated' in msg for msg in issues) else
+                        'review' if issues else 'omitted' if qty == 0 else 'enough')
+            item = history.record(s, assessment, row, decision, prediction, result[-1].copy())
+            result[-1]['history_id'] = item.id
+            if decision == 'check':
+                result[-1]['check'] = True
     return result
