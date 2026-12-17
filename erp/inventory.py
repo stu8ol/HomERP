@@ -144,6 +144,15 @@ def _add_batch(session, product, quantity, unit, acquired_on=None,
                   expiry_date=expiry_date, storage_location=storage_location or product.default_storage,
                   quantity_source=source, is_opened=is_opened, opened_on=opened_on,
                   retained_kind=retained_kind, expiry_type=expiry_type, expiry_source=expiry_source)
+    if expiry_date is not None and expiry_type == 'estimated':
+        batch.estimated_expiry_date = expiry_date
+    elif acquired_on and product.shelf_life_days is not None:
+        from datetime import timedelta
+        batch.estimated_expiry_date = acquired_on + timedelta(days=max(0, product.shelf_life_days))
+        if expiry_date is None:
+            batch.expiry_date = batch.estimated_expiry_date
+            batch.expiry_type = 'estimated'
+            batch.expiry_source = 'product_shelf_life'
     session.add(batch)
     session.flush()
     _record_transaction(session, batch, TransactionType.ADD, 0, 0, source, note)
@@ -223,6 +232,7 @@ def move_stock(batch_id, quantity, unit, storage_location, expiry_date=None,
             session.add(target)
         target.storage_location = storage_location
         target.expiry_date = expiry_date
+        target.estimated_expiry_date = expiry_date
         target.expiry_type = "estimated" if expiry_date else None
         target.expiry_source = source if expiry_date else None
         target.expiry_uncertainty_days = None

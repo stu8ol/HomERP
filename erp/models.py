@@ -84,7 +84,12 @@ class Batch(Base):
 
     # Dates and shelf life
     acquired_on: Mapped[date | None] = mapped_column(Date)
+    # Legacy effective expiry retained for compatibility with existing workflows.
     expiry_date: Mapped[date | None] = mapped_column(Date)
+    best_before_date: Mapped[date | None] = mapped_column(Date)
+    use_by_date: Mapped[date | None] = mapped_column(Date)
+    estimated_expiry_date: Mapped[date | None] = mapped_column(Date)
+    review_date: Mapped[date | None] = mapped_column(Date)
     expiry_uncertainty_days: Mapped[float | None] = mapped_column(Float)
     retained_kind: Mapped[str | None] = mapped_column(String(30))
     expiry_type: Mapped[str | None] = mapped_column(String(30))

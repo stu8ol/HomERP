@@ -1,0 +1,178 @@
+{
+  "scan_id": "fridge-door-1000052325",
+  "storage": "Fridge",
+  "key": "T/B = top/bottom, L/R = left/right. One item means one container of unknown fill.",
+  "items": [
+    {
+      "id": 1,
+      "shelf": "TL",
+      "name": "Mango chutney",
+      "brand": "Sharwood's",
+      "note": null,
+      "confidence": "clear",
+      "quantity": 80,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 2,
+      "shelf": "TR",
+      "name": "Coriander chutney",
+      "brand": "Mother's Recipe",
+      "note": null,
+      "confidence": "clear",
+      "quantity": 150,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 3,
+      "shelf": "TR",
+      "name": "American mustard",
+      "brand": "Heinz",
+      "note": "Left bottle",
+      "confidence": "clear",
+      "quantity": 20,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 4,
+      "shelf": "TR",
+      "name": "American mustard",
+      "brand": "Heinz",
+      "note": "Right bottle",
+      "confidence": "clear",
+      "quantity": 200,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 5,
+      "shelf": "TR",
+      "name": "Garlic aioli",
+      "brand": "Praise",
+      "note": null,
+      "confidence": "clear",
+      "quantity": 150,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 6,
+      "shelf": "BL",
+      "name": "Fish sauce",
+      "brand": "Squid Brand",
+      "note": null,
+      "confidence": "clear",
+      "quantity": 200,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 8,
+      "shelf": "BL",
+      "name": "Mint sauce",
+      "brand": null,
+      "note": "Check exact mint variety",
+      "confidence": "clear",
+      "quantity": 250,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 9,
+      "shelf": "BR",
+      "name": "Perinaise hot",
+      "brand": "Nando's",
+      "note": null,
+      "confidence": "clear",
+      "quantity": 180,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 10,
+      "shelf": "BR",
+      "name": "Sweet chilli sauce",
+      "brand": "Trident",
+      "note": "Original",
+      "confidence": "clear",
+      "quantity": 200,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 11,
+      "shelf": "BR",
+      "name": "Maple syrup",
+      "brand": null,
+      "note": "Check syrup type",
+      "confidence": "clear",
+      "quantity": 300,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 12,
+      "shelf": "TR",
+      "name": "Mango Chutney",
+      "brand": "Patak's",
+      "note": "Purple lid, check variety",
+      "confidence": "clear",
+      "quantity": 300,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 13,
+      "shelf": "TL",
+      "name": "Seafood sauce",
+      "brand": "MasterFoods",
+      "note": "Red lid, centre",
+      "confidence": "clear",
+      "quantity": 180,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 14,
+      "shelf": "BR",
+      "name": "Basamic glaze",
+      "brand": "Classic",
+      "note": "Dark bottle beside sweet chilli, check flavour",
+      "confidence": "clear",
+      "quantity": 50,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 15,
+      "shelf": "BR",
+      "name": "Sriracha",
+      "brand": null,
+      "note": "Green nozzle behind Perinaise",
+      "confidence": "clear",
+      "quantity": 200,
+      "unit": "g",
+      "is_opened": true
+    },
+    {
+      "id": 16,
+      "shelf": "BL",
+      "name": "Barbecue sauce",
+      "brand": "Heinz",
+      "note": "Behind Worcestershire, check variety",
+      "confidence": "clear",
+      "quantity": 250,
+      "unit": "g",
+      "is_opened": true
+    }
+  ],
+  "unidentified": {
+    "TL": "Small yellow lid at left, large yellow lid behind, white lid in front",
+    "TR": "Blue lid behind aioli",
+    "BL": "Front black lid, rear black and red caps, pale bottle at right",
+    "BR": "Rear green nozzle and black lid, inverted dark bottle beside syrup"
+  }
+}

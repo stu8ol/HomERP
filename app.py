@@ -10,10 +10,12 @@ from erp.models import Product, Batch, Transaction, TransactionType
 from erp.inventory import create_product_with_stock, set_package_status
 from erp.inventory import add_stock, consume_stock, discard_stock, correct_stock, move_stock
 from erp.logging_config import setup_logging
+from erp.expiry import assess_expiry
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('HOMERP_SECRET_KEY') or os.urandom(32)
 logger = setup_logging()
+app.jinja_env.globals['expiry_assessment'] = assess_expiry
 
 @app.get('/')
 def inventory():
@@ -32,6 +34,66 @@ def compact_inventory():
             .order_by(Product.name, Batch.expiry_date, Batch.id)
         ).all()
         return render_template('compact.html', rows=rows)
+
+@app.get('/inventory/manage')
+def inventory_management():
+    with SessionLocal() as session:
+        products = session.scalars(select(Product).options(selectinload(Product.batches)).order_by(Product.name)).all()
+        return render_template('inventory_manage.html', products=products)
+
+
+@app.post('/batch/<int:batch_id>/details')
+def edit_batch_details(batch_id):
+    try:
+        with SessionLocal.begin() as session:
+            batch = session.get(Batch, batch_id)
+            if batch is None:
+                raise ValueError('Batch not found.')
+            def parsed(name):
+                raw = request.form.get(name, '').strip()
+                return date.fromisoformat(raw) if raw else None
+            batch.best_before_date = parsed('best_before_date')
+            batch.use_by_date = parsed('use_by_date')
+            batch.estimated_expiry_date = parsed('estimated_expiry_date')
+            batch.review_date = parsed('review_date')
+            storage = request.form.get('storage_location') or None
+            if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
+                raise ValueError('Select a valid storage location.')
+            batch.storage_location = storage
+            batch.is_opened = request.form.get('is_opened') == '1'
+            batch.opened_on = parsed('opened_on')
+            if batch.opened_on and (batch.is_opened is not True or batch.opened_on > date.today()):
+                raise ValueError('Opened date requires an opened package and cannot be in the future.')
+            if batch.use_by_date:
+                batch.expiry_date, batch.expiry_type = batch.use_by_date, 'use_by'
+            elif batch.best_before_date:
+                batch.expiry_date, batch.expiry_type = batch.best_before_date, 'best_before'
+            elif batch.estimated_expiry_date:
+                batch.expiry_date, batch.expiry_type = batch.estimated_expiry_date, 'estimated'
+            else:
+                batch.expiry_date, batch.expiry_type = None, None
+        flash('Batch details updated.', 'success')
+    except Exception as exc:
+        logger.exception('Batch details update failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Batch update failed.', 'error')
+    return redirect(request.referrer or url_for('inventory'))
+
+
+@app.post('/batch/<int:batch_id>/toggle-open')
+def toggle_batch_open(batch_id):
+    try:
+        with SessionLocal.begin() as session:
+            batch = session.get(Batch, batch_id)
+            if batch is None:
+                raise ValueError('Batch not found.')
+            batch.is_opened = not bool(batch.is_opened)
+            batch.opened_on = date.today() if batch.is_opened else None
+        flash('Package status updated.', 'success')
+    except Exception as exc:
+        logger.exception('Package toggle failed')
+        flash(str(exc) if isinstance(exc, ValueError) else 'Package update failed.', 'error')
+    return redirect(request.referrer or url_for('inventory'))
+
 
 @app.post('/adjust/<int:batch_id>')
 def adjust(batch_id):
@@ -54,16 +116,22 @@ def adjust(batch_id):
 @app.post('/add')
 def add():
     try:
-        expiry = request.form.get('expiry_date')
+        bb = request.form.get('best_before_date')
+        use_by = request.form.get('use_by_date')
         quantity = float(request.form['quantity'])
         unit = request.form['unit']
         state = parse_opened()
         storage = request.form.get('storage_location') or None
         if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
             raise ValueError('Select a valid storage location.')
-        add_stock(int(request.form['product_id']), quantity, unit,
-                  acquired_on=date.today(), expiry_date=date.fromisoformat(expiry) if expiry else None,
+        batch_id = add_stock(int(request.form['product_id']), quantity, unit,
+                  acquired_on=date.today(), expiry_date=date.fromisoformat(use_by) if use_by else date.fromisoformat(bb) if bb else None,
                   storage_location=storage, note=request.form.get('note') or None, is_opened=state[0], opened_on=state[1])
+        with SessionLocal.begin() as session:
+            batch = session.get(Batch, batch_id)
+            batch.best_before_date = date.fromisoformat(bb) if bb else None
+            batch.use_by_date = date.fromisoformat(use_by) if use_by else None
+            batch.expiry_type = 'use_by' if use_by else 'best_before' if bb else None
         flash('New batch added.', 'success')
     except Exception as exc:
         logger.exception('Stock addition failed')
@@ -81,11 +149,17 @@ def add_product():
         storage = request.form.get('storage_location') or None
         if storage not in {None, 'fridge', 'freezer', 'cupboard', 'counter'}:
             raise ValueError('Select a valid storage location.')
-        expiry = request.form.get('expiry_date')
+        bb = request.form.get('best_before_date')
+        use_by = request.form.get('use_by_date')
         state = parse_opened()
-        create_product_with_stock(name, quantity, unit, acquired_on=date.today(),
-                                  expiry_date=date.fromisoformat(expiry) if expiry else None,
+        batch_id = create_product_with_stock(name, quantity, unit, acquired_on=date.today(),
+                                  expiry_date=date.fromisoformat(use_by) if use_by else date.fromisoformat(bb) if bb else None,
                                   storage_location=storage, is_opened=state[0], opened_on=state[1])
+        with SessionLocal.begin() as session:
+            batch = session.get(Batch, batch_id)
+            batch.best_before_date = date.fromisoformat(bb) if bb else None
+            batch.use_by_date = date.fromisoformat(use_by) if use_by else None
+            batch.expiry_type = 'use_by' if use_by else 'best_before' if bb else None
         flash(f'{name} added to inventory.', 'success')
     except Exception as exc:
         logger.exception('Product creation failed')
@@ -225,11 +299,58 @@ def cook_interpret():
     except Exception as exc:
         logger.exception('Interpretation failed'); return jsonify(error=str(exc)),400
 
+from erp import shopping
+
+@app.route('/shopping', methods=['GET','POST'])
+def shopping_page():
+    if request.method=='POST':
+        try:
+            action=request.form['action']
+            if action=='generate':
+                plans=[(rid,request.form['scale_'+rid]) for rid in request.form.getlist('recipe')]
+                if not plans: raise ValueError('Select at least one recipe')
+                shopping.generate(plans)
+            elif action=='clear':
+                shopping.clear()
+            elif action=='add':
+                shopping.add_manual(request.form['name'],request.form.get('quantity'),request.form.get('unit'))
+            else:
+                shopping.resolve(int(request.form['item_id']),action,request.form.get('quantity'),request.form.get('unit'),request.form.get('storage'))
+        except Exception as exc:
+            logger.exception('Shopping list operation failed')
+            flash(str(exc),'error')
+        return redirect(url_for('shopping_page'))
+    return render_template('shopping.html',items=shopping.list_items(),recipes=list_recipes())
+
+@app.route('/shopping/shop', methods=['GET','POST'])
+def supermarket_page():
+    if request.method == 'POST':
+        try:
+            action = request.form['action']
+            if action == 'toggle':
+                shopping.resolve(int(request.form['item_id']), 'toggle')
+            elif action == 'add':
+                shopping.add_manual(request.form['name'], request.form.get('quantity'), request.form.get('unit'))
+            else:
+                raise ValueError('Unknown shopping action')
+        except Exception as exc:
+            logger.exception('Supermarket operation failed')
+            flash(str(exc),'error')
+        return redirect(url_for('supermarket_page'))
+    groups, checked = shopping.department_groups()
+    return render_template('supermarket.html', groups=groups, checked=checked, remaining=sum(len(rows) for _,rows in groups))
+
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
-        if 'retained_kind' not in {c['name'] for c in inspect(conn).get_columns('batches')}:
-            conn.execute(text('ALTER TABLE batches ADD COLUMN retained_kind VARCHAR(30)'))
+        columns = {c['name'] for c in inspect(conn).get_columns('batches')}
+        additions = {'retained_kind':'VARCHAR(30)', 'best_before_date':'DATE', 'use_by_date':'DATE', 'estimated_expiry_date':'DATE', 'review_date':'DATE'}
+        for name, sql_type in additions.items():
+            if name not in columns:
+                conn.execute(text(f'ALTER TABLE batches ADD COLUMN {name} {sql_type}'))
+        conn.execute(text("UPDATE batches SET estimated_expiry_date = expiry_date WHERE expiry_type = 'estimated' AND expiry_date IS NOT NULL AND estimated_expiry_date IS NULL"))
+        conn.execute(text("UPDATE batches SET best_before_date = expiry_date WHERE (expiry_type IS NULL OR expiry_type NOT IN ('estimated','use_by')) AND expiry_date IS NOT NULL AND best_before_date IS NULL"))
+        conn.execute(text("UPDATE batches SET use_by_date = expiry_date WHERE expiry_type = 'use_by' AND expiry_date IS NOT NULL AND use_by_date IS NULL"))
     inspector = inspect(engine)
     for table in Base.metadata.sorted_tables:
         missing = set(table.columns.keys()) - {c['name'] for c in inspector.get_columns(table.name)}
