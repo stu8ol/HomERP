@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}} · HomERP</title><link rel="stylesheet" href="/static/style.css">
+<style>
+main{overflow-wrap:anywhere}main a{color:#215c3d;font-weight:600}main h2:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:9px;justify-content:space-between}
+.row>*{min-width:0}.row button{width:auto}.row form{margin:0}
+.soft{background:#e5f1e8;color:#225638}.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.chips form{margin:0}.chips button{height:100%;font-size:15px;line-height:1.3}
+@media(min-width:550px){.chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
+small{display:block;font-size:13px}input,select,textarea,form,label,article{min-width:0}textarea{width:100%;padding:10px;font:inherit;border-radius:8px;border:1px solid #c5d0c7}
+.inline{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.inline>*{min-width:0}
+summary{font-weight:600}.tag{font-size:13px;color:#507460;font-weight:600;letter-spacing:.04em}
+</style>
+<body>{% include '_navigation.html' %}<main>
+<div class="homer-heading"><h1>{{title}}</h1><img class="homer-icon" src="/static/homer.webp" alt="Homer"></div>
+{% for category,msg in get_flashed_messages(with_categories=true) %}
+{% if category=='undo' %}<div class="message row">{{msg[1]}}<form action="/quick/undo/{{msg[0]}}" method="post"><button>Undo</button></form></div>
+{% else %}<p class="message {{category}}">{{msg}}</p>{% endif %}{% endfor %}
+{% block body %}{% endblock %}</main></body></html>

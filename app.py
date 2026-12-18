@@ -22,7 +22,7 @@ app.secret_key = os.environ.get('HOMERP_SECRET_KEY') or os.urandom(32)
 logger = setup_logging()
 app.jinja_env.globals['expiry_assessment'] = assess_expiry
 
-@app.get('/')
+@app.get('/inventory')
 def inventory():
     with SessionLocal() as session:
         products = session.scalars(select(Product).options(selectinload(Product.batches)).order_by(Product.name)).all()
@@ -341,7 +341,7 @@ def cook_convert():
 @app.post('/recipes/<int:recipe_id>/cook/commit')
 def cook_commit(recipe_id):
     try:
-        d=request.get_json(); execute(recipe_id,d['inputs'],d['outputs'],d['token'],d.get('item_ids')); return jsonify(ok=True)
+        d=request.get_json(); execute(recipe_id,d['inputs'],d['outputs'],d['token'],d.get('item_ids')); return jsonify(ok=True,summary=url_for('home.summary',token=d['token']))
     except Exception as exc:
         logger.exception('Cook failed'); return jsonify(error=str(exc)),400
 
@@ -435,6 +435,9 @@ def shopping_page():
                 shopping.add_manual(request.form['name'],request.form.get('quantity'),request.form.get('unit'))
             else:
                 shopping.resolve(int(request.form['item_id']),action,request.form.get('quantity'),request.form.get('unit'),request.form.get('storage'))
+                if action in ('promote','enough'):
+                    flash('Added to shopping list.' if action=='promote' else 'Stock check dismissed.', 'success')
+                    return redirect(url_for('shopping_page', _anchor='checks'))
         except Exception as exc:
             logger.exception('Shopping list operation failed')
             flash(str(exc),'error')
@@ -610,6 +613,11 @@ def check_stock(item_id):
     except (KeyError, ValueError, TypeError) as exc:
         return jsonify(error=str(exc)), 400
 
+
+from erp.home import home
+from erp.web_recipe import web
+app.register_blueprint(home)
+app.register_blueprint(web)
 
 if __name__ == '__main__':
     Base.metadata.create_all(bind=engine)

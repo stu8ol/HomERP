@@ -1,0 +1,19 @@
+{% extends '_shell.html' %}{% set title='Cook complete' %}{% block body %}
+<h2>{{recipe.name if recipe else 'Meal'}}</h2>
+<p class="muted">{{used|length}} {{'batch' if used|length==1 else 'batches'}} used · {{saved|length}} saved</p>
+{% if low %}<p class="message">Low or out now · {{low|join(', ')}}</p>{% endif %}
+<section class="card"><h2>Used &amp; remaining</h2><small>As recorded at the end of this cook</small>
+{% for t in used %}<article><div class="row"><strong>{{t.batch.product.name}}</strong><b>{{'%.5g'|format(-t.quantity_delta)}} {{t.quantity_unit}}</b></div>
+<small>Batch #{{t.batch_id}} · {% if t.quantity_after==0 %}Finished this batch{% else %}{{'%.5g'|format(t.quantity_after)}} {{t.quantity_unit}} left{% endif %}</small>
+{% if current[t.id].id==t.id %}
+<details><summary>Correct amount used</summary>
+<form method="post" action="/cooked/{{token}}/correct/{{t.id}}">
+<label>Actual amount used ({{t.quantity_unit}})<input required type="number" min="0" max="{{t.quantity_before}}" step="any" name="used"></label><button>Update remaining stock</button></form></details>
+{% else %}<small>Stock updated since cooking · {{'%.5g'|format(t.batch.quantity)}} {{t.quantity_unit}} now</small>{% endif %}</article>{% endfor %}
+</section>
+{% if saved %}<section class="card"><h2>Saved for later</h2>{% for t in saved %}<p>{{t.batch.product.name}} · {{'%g'|format(t.quantity_after)}} {{t.quantity_unit}} · {{t.state_after.storage_location}}</p>{% endfor %}</section>{% endif %}
+{% if products %}<section class="card"><details id="restock"><summary>Restock ingredients</summary><form method="post">
+{% for id,name in products.items() %}<label style="display:flex;align-items:center"><input style="width:22px;min-height:22px" type="checkbox" name="product" value="{{id}}">{{name}}</label>{% endfor %}
+<button>Add selected to shopping list</button></form></details></section>{% endif %}
+<div class="row"><a href="/">Home</a><a href="/inventory">Inventory</a></div>
+{% endblock %}

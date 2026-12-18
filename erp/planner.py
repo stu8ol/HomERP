@@ -1,6 +1,6 @@
 """Five calendar days of recipe multipliers and individual food quantities."""
 from datetime import date, timedelta
-from sqlalchemy import Column, Date, Float, ForeignKey, Integer, String, select
+from sqlalchemy import delete, Column, Date, Float, ForeignKey, Integer, String, select
 from flask import Blueprint, render_template, request, flash, redirect, url_for
 from erp.database import Base, SessionLocal
 from erp.models import Product, Recipe
@@ -83,6 +83,13 @@ def page():
         start, days = today, window(today)
     if request.method=='POST':
         try:
+            if request.form['action']=='reset':
+                if request.form.get('start') != str(start) or request.args.get('start') != str(start):
+                    raise ValueError('Refresh the five-day plan before resetting.')
+                with SessionLocal.begin() as s:
+                    s.execute(delete(Entry).where(Entry.day.in_(days)))
+                flash('Five-day plan cleared. Shopping list and inventory unchanged.', 'success')
+                return redirect(url_for('planner.page',start=start))
             if request.form['action']=='shopping':
                 with SessionLocal() as s:
                     plans, extras = demand(s, days)

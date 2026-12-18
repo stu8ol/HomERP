@@ -1,0 +1,13 @@
+{% extends '_shell.html' %}{% set title='Got a minute?' %}{% block body %}
+<p>Choose a little kitchen job or two. Time estimates are approximate.</p>
+<div class="row">{% for n in [1,5,10] %}<a href="?minutes={{n}}" style="text-decoration:none;padding:12px;border-radius:9px;{% if minutes==n %}background:#286343;color:white{% endif %}">{{n}} min</a>{% endfor %}</div>
+{% for priority,b,label,seconds in rows %}<section class="card">
+<small>{{label}} · ~{{seconds}} sec</small><h3>{{b.product.name}}</h3>
+<a href="/inventory?expanded={{b.product_id}}#batch-{{b.id}}">{{b.storage_location or 'Stock'}} · {{b.brand or ''}} #{{b.id}}</a>
+<form method="post"><input type="hidden" name="batch" value="{{b.id}}"><input type="hidden" name="stamp" value="{{b.form_stamp}}">
+{% if priority==0 %}<input type="hidden" name="field" value="quantity"><label>Actual total remaining ({{b.quantity_unit}})<input type="number" name="value" step="any" min="0" required></label>
+{% else %}<select aria-label="Date type" name="field" required><option value="">Choose date type</option><option value="use_by_date">Use-by</option><option value="best_before_date">Best before</option><option value="review_date">Check again on</option></select>
+<input type="date" aria-label="Date" name="value" required>{% endif %}
+<div class="row"><button>Save</button><button type="button" class="soft" onclick="this.closest('section').hidden=true">Skip</button></div></form></section>
+{% else %}<section class="card">No quick checks suggested right now.</section>{% endfor %}
+{% endblock %}

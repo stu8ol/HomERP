@@ -7,9 +7,14 @@
 .line{margin-bottom:10px} .line button{margin-left:6px}
 #editor{scroll-margin-top:10px} #editor select{max-width:100%}
 @media(max-width:540px){.day{grid-template-columns:5.5em 1fr;gap:6px}}
-</style><main><header><h1>Five-day plan</h1><p><a href="/">Inventory</a> · <a href="/recipes">Recipes</a> · <a href="/shopping">Shopping</a></p></header>
+</style>{% include '_navigation.html' %}<main><header><h1>Five-day plan</h1></header>
 {% for message in get_flashed_messages() %}<p class="message error">{{message}}</p>{% endfor %}
 <form><label>Starting on<input type="date" name="start" value="{{days[0]}}" required></label><button>Show five days</button></form>
+{% if entries %}
+<form method="post" action="{{url_for('planner.page',start=days[0])}}" onsubmit="return confirm('Remove all {{entries|length}} entries from {{days[0]}} through {{days[-1]}}? Your shopping list and inventory will stay unchanged.')">
+<input type="hidden" name="start" value="{{days[0]}}">
+<button style="background:white;color:#923d31;border:1px solid #dfbeb7" name="action" value="reset">Reset plan · {{days[0].strftime('%d %b')}} – {{days[-1].strftime('%d %b')}}</button>
+</form>{% endif %}
 <section class="card" id="editor"><h2 id="heading">Add a meal or snack</h2>
 <form method="post" id="entry"><input type="hidden" name="id">
 <label>Day<select name="day">{% for d in days %}<option value="{{d}}">{{d.strftime('%a %d %b')}}</option>{% endfor %}</select></label>

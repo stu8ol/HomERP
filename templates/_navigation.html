@@ -1,0 +1,32 @@
+{% set tabs = [
+ ('home.index','Home',['home.index','home.tasks'],'M2 11L12 2l10 9 M5 9v12h5v-7h4v7h5V9'),
+ ('inventory','Inventory',['inventory','compact_inventory','inventory_management'],'M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11 M7.5 5l9 4'),
+ ('recipes_page','Recipes',['recipes_page','recipe_detail','edit_recipe','cook_page','home.summary','home.correct_cook','web.preview'],'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),
+ ('planner.page','Plan',['planner.page'],'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4 M7 15l3 3 6-5'),
+ ('shopping_page','Shopping',['shopping_page','supermarket_page'],'M2 3h3l3 12h11l3-9H6 M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0'),
+ ('receipt_page','Scan',['receipt_page'],'M2 7h5l2-3h6l2 3h5v13H2z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')
+] %}
+<style>
+:root{--bar:63px;--foot:0px}
+html{scroll-padding-top:var(--bar);scroll-padding-bottom:var(--foot)}
+.home-nav{position:sticky;top:0;background:#fff;z-index:40;border-bottom:1px solid #d9e4dc}
+.home-nav div{display:grid;grid-template-columns:repeat(6,1fr);max-width:740px;margin:auto;padding:5px;gap:2px}
+.home-nav a{display:flex;align-items:center;justify-content:center;gap:6px;height:52px;text-decoration:none;font:600 13px system-ui;color:#435a4c;border-radius:10px}
+.home-nav a[aria-current],.home-nav a:hover{color:#1d5b39;background:#e4f0e6}
+.home-nav svg{width:21px;height:21px}
+.entry-toolbar,.shop-head{top:var(--bar)}
+@media(max-width:760px){
+ :root{--bar:0px;--foot:calc(63px + env(safe-area-inset-bottom,0px))}
+ .home-nav{position:fixed;inset:auto 0 0;padding-bottom:env(safe-area-inset-bottom,0px);border-top:1px solid #d9e4dc;border-bottom:0}
+ .home-nav a{font-size:clamp(9px,2.8vw,12px);flex-direction:column;gap:3px}
+ body{padding-bottom:var(--foot)}
+ .accept-bar{bottom:var(--foot);padding:8px 14px}
+}
+{% if request.endpoint=='shopping_page' %}html{scroll-padding-bottom:calc(90px + var(--foot))}{% endif %}
+</style>
+<nav class="home-nav" aria-label="Main"><div>
+{% for endpoint,label,pages,path in tabs %}
+<a href="{{url_for(endpoint)}}" {% if request.endpoint in pages %}aria-current="page"{% endif %}>
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="{{path}}"/></svg>{{label}}</a>
+{% endfor %}
+</div></nav>

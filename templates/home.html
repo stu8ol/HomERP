@@ -1,0 +1,81 @@
+{% extends '_shell.html' %}{% set title='HomERP' %}{% block body %}
+<section class="card"><h2>What did you eat?</h2><small>Tap a shortcut to log one. Search for other amounts.</small>
+<input type="search" id="find" placeholder="Search food or change amount" aria-label="Search stock">
+<div class="chips" id="quick">
+{% for b in hot %}
+<form data-product="{{b.product_id}}" {% if loop.index>6 %}hidden{% endif %} action="/quick/{{b.id}}" method="post"><input type="hidden" name="stamp" value="{{b.form_stamp}}"><input type="hidden" name="quantity" value="1"><input type="hidden" name="unit" value="{{b.quantity_unit}}"><button>1 × {{b.product.name}}{% if b.quantity_unit.lower().startswith('portion') %} · portion{% endif %}</button></form>
+{% endfor %}</div>
+{% if hot %}<details id="custom"><summary style="font-size:14px">Choose shortcuts</summary>
+<small>Pin up to six on this device. Recent choices fill spare spaces. Only available items and portions appear.</small>
+{% for b in hot|sort(attribute='product.name') %}<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" style="width:20px" value="{{b.product_id}}">{{b.product.name}}</label>{% endfor %}</details>{% endif %}
+<template id="unit-list">{% for u in units %}<option>{{u}}</option>{% endfor %}</template>
+{% for b in quick %}
+<article data-food="{{b.product.name}} {{b.brand or ''}}" hidden><strong>{{b.product.name}}</strong>
+<small>{{'%g'|format(b.quantity)}} {{b.quantity_unit}} · {{b.storage_location or 'Stock'}} · {{b.brand or ''}} #{{b.id}} {% if b.is_opened %} · Open{% endif %}</small>
+<form class="inline" action="/quick/{{b.id}}" method="post">
+<input type="hidden" name="stamp" value="{{b.form_stamp}}">
+<input name="quantity" aria-label="Amount" type="number" step="any" min="0.000001" required placeholder="Qty" {% if b.quantity_unit.lower() in ['item','items','portion','portions'] %}value="1"{% endif %}>
+<select aria-label="Unit" name="unit"><option>{{b.quantity_unit}}</option></select><button>Log</button></form></article>
+{% endfor %}
+<p id="none" hidden>No matching stock available for quick logging.</p>
+<a href="/inventory">View inventory</a></section>
+<section class="card"><div class="row"><h2 style="margin:0">Today</h2><a href="/plan">Five-day plan</a></div>
+{% if meals|length>3 %}<details><summary>Show {{meals|length}} entries</summary>{% endif %}
+{% for e,name in meals %}<article class="row"><div><small>{{e.slot}}</small>{{name}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}</div>{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount)}}">Cook</a>{% endif %}</article>
+{% else %}<p class="muted">No meals planned for today.</p>{% endfor %}{% if meals|length>3 %}</details>{% endif %}</section>
+<section class="card"><div class="row"><h2 style="margin:0">Expiry overview</h2><a href="/tasks">Got a minute?</a></div>
+{% for key,rows in groups.items() %}
+<article><details {% if loop.first and rows %}open{% endif %}><summary {% if loop.first and rows %}style="color:#98392a"{% endif %}>{{key}} <span>{{rows|length}}</span></summary>
+{% for b,dates in rows %}<article><a href="/inventory?expanded={{b.product_id}}#batch-{{b.id}}">{{b.product.name}} · #{{b.id}}</a>
+<small>{{b.storage_location or 'Stock'}}{% if b.brand %} · {{b.brand}}{% endif %}</small>
+{% for d,label in dates %}<div>{{label}} · {{d.strftime('%d %b %Y')}}</div>{% endfor %}</article>{% else %}Nothing here.{% endfor %}
+</details></article>{% endfor %}<small>Use soon covers today and the next three days. Estimates are approximate.</small></section>
+<script>
+const find=document.getElementById('find');
+const shortcuts=document.getElementById('quick');
+const forms=Array.from(shortcuts.children);
+const pins=Array.from(document.querySelectorAll('#custom input'));
+let chosen=[];
+try{
+ const saved=JSON.parse(localStorage.getItem('homer.shortcuts'));
+ if(Array.isArray(saved))chosen=saved;
+}catch{}
+function arrange(){
+ const pinned=chosen.map(id=>forms.find(f=>f.dataset.product===id)).filter(Boolean);
+ const ordered=[...pinned,...forms.filter(f=>!pinned.includes(f))];
+ ordered.forEach((form,i)=>{form.hidden=i>=6;shortcuts.append(form)});
+ pins.forEach(box=>{
+  box.checked=chosen.includes(box.value);
+  box.disabled=!box.checked&&pinned.length>=6;
+ });
+}
+for(const box of pins)box.onchange=()=>{
+ chosen=chosen.filter(id=>id!==box.value);
+ if(box.checked)chosen.unshift(box.value);
+ chosen=chosen.slice(0,6);
+ try{localStorage.setItem('homer.shortcuts',JSON.stringify(chosen))}catch{}
+ arrange();
+};
+arrange();
+function filterFood(){
+ const q=find.value.trim().toLowerCase();let count=0;
+ for(const row of document.querySelectorAll('[data-food]')){
+  row.hidden=!q||!row.dataset.food.toLowerCase().includes(q);
+  if(!row.hidden){
+   count++;
+   const units=row.querySelector('select');
+   if(units.options.length===1){
+    for(const option of document.getElementById('unit-list').content.querySelectorAll('option')){
+     if(option.value!==units.value)units.append(option.cloneNode(true));
+    }
+   }
+  }
+ }
+ shortcuts.hidden=!!q;
+ const custom=document.getElementById('custom');
+ if(custom)custom.hidden=!!q;
+ document.getElementById('none').hidden=!q||!!count;
+}
+find.oninput=filterFood;filterFood();
+</script>
+{% endblock %}

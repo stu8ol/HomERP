@@ -1,0 +1,24 @@
+{% extends '_shell.html' %}{% set title='Import recipe' %}{% block body %}
+{% if draft %}<p>Review quantities, units and names. Blank amounts need a manual check. Confirm any item counts and spoon sizes.</p>
+<form method="post"><section class="card"><label>Name<input name="name" required value="{{draft.name}}"></label>
+<label>Servings<input name="servings" type="number" step="any" min="0.01" value="{{draft.servings or ''}}"></label>
+<label>Source URL<input name="url" type="url" value="{{url}}"></label></section>
+{% for i in draft.ingredients %}{% set j=loop.index %}
+<section class="card"><small>Original · {{i.original_text}}</small>
+<input type="hidden" name="row" value="{{j}}"><input type="hidden" name="original{{j}}" value="{{i.original_text}}">
+<label>Ingredient<input name="food{{j}}" value="{{i.ingredient_name}}"></label>
+<div class="row"><label>Amount<input type="number" step="any" min="0" name="qty{{j}}" value="{{i.quantity if i.quantity is not none else ''}}"></label>
+<label>Unit<select name="unit{{j}}"><option value="">Choose…</option>{% for u in kitchen_units %}<option {% if i.quantity_unit==u %}selected{% endif %}>{{u}}</option>{% endfor %}</select></label></div>
+<label>Preparation<input name="prep{{j}}" value="{{i.preparation or ''}}"></label>
+<div class="row"><label class="row"><input style="width:20px;min-height:20px" type="checkbox" name="optional{{j}}" {% if i.is_optional %}checked{% endif %}>Optional</label>
+<label class="row"><input style="width:20px;min-height:20px" type="checkbox" name="drop{{j}}">Remove</label></div></section>{% endfor %}
+<label>Method<textarea rows="12" name="method">{{draft.method}}</textarea></label>
+<button name="save" value="1">Save recipe</button><a href="/recipes/import">Start again</a></form>
+{% else %}
+<form class="card" method="post">
+<label>Recipe URL<input name="url" type="url" placeholder="https://…" value="{{url}}"></label>
+<label>Or paste recipe text for AI extraction<textarea rows="4" name="pasted" maxlength="30000">{{pasted}}</textarea></label>
+<label>Measures used by the author<select name="measures"><option value="au">Australian · 250 ml cup, 20 ml tbsp</option><option value="us" {% if not au %}selected{% endif %}>US · 237 ml cup, 15 ml tbsp</option></select></label>
+<label style="display:flex;align-items:center"><input type="checkbox" name="ai" style="width:22px" {% if request.form.ai %}checked{% endif %}>Allow AI extraction if structured data is missing</label>
+<small>AI extraction sends up to 30,000 characters of page or pasted text to your configured OpenAI API. Review before saving.</small><button>Preview recipe</button></form>{% endif %}
+{% endblock %}

@@ -214,8 +214,23 @@ def resolve(item_id,action,quantity=None,unit=None,storage=None,trip=None):
     with SessionLocal.begin() as s:
         i=s.get(ShoppingItem,item_id)
         if not i: raise ValueError('Unknown shopping item')
-        if i.source == 'stock_check' and action != 'delete':
-            raise ValueError('Stock checks can only be dismissed')
+        if action == 'promote':
+            if i.source != 'stock_check':
+                raise ValueError('This check has already been resolved')
+            original = history.line(i)
+            # The plan requirement is not the shortfall. Let the shopper choose a pack.
+            i.quantity = positive(quantity) if quantity else None
+            if i.quantity is None:
+                i.unit = None
+            i.source, i.checked, i.note = 'manual', False, 'Added from stock check'
+            history.event(s, 'check_added', trip, i.history_id, original=original, line=history.line(i))
+            return
+        if i.source == 'stock_check' and action not in ('delete','enough'):
+            raise ValueError('Resolve the stock check first')
+        if action == 'enough':
+            if i.source != 'stock_check':
+                raise ValueError('This check has already been resolved')
+            action = 'delete'
         if action=='delete': s.delete(i)
         elif action=='toggle': i.checked=not i.checked
         elif action=='have':
