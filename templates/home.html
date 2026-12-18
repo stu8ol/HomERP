@@ -3,10 +3,10 @@
 <input type="search" id="find" placeholder="Search food or change amount" aria-label="Search stock">
 <div class="chips" id="quick">
 {% for b in hot %}
-<form data-product="{{b.product_id}}" {% if loop.index>6 %}hidden{% endif %} action="/quick/{{b.id}}" method="post"><input type="hidden" name="stamp" value="{{b.form_stamp}}"><input type="hidden" name="quantity" value="1"><input type="hidden" name="unit" value="{{b.quantity_unit}}"><button>1 × {{b.product.name}}{% if b.quantity_unit.lower().startswith('portion') %} · portion{% endif %}</button></form>
+<form data-product="{{b.product_id}}" {% if loop.index>6 %}hidden{% endif %} action="/quick/{{b.id}}" method="post"><input type="hidden" name="stamp" value="{{b.form_stamp}}"><input type="hidden" name="quantity" value="1"><input type="hidden" name="unit" value="{{b.shortcut_unit}}"><button>1 × {{b.product.name}}{% if b.shortcut_unit.lower().startswith('portion') %} · portion{% elif b.quantity_unit.lower() not in ('item','items') %}<small style="color:inherit">≈ {{'%.4g'|format(b.shortcut_cost)}} {{b.quantity_unit}}</small>{% endif %}</button></form>
 {% endfor %}</div>
 {% if hot %}<details id="custom"><summary style="font-size:14px">Choose shortcuts</summary>
-<small>Pin up to six on this device. Recent choices fill spare spaces. Only available items and portions appear.</small>
+<small>Pin up to six on this device. Recent choices fill spare spaces. Only available items and portions appear. For weighed fruit, choose item under Manage units and save an average weight.</small>
 {% for b in hot|sort(attribute='product.name') %}<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" style="width:20px" value="{{b.product_id}}">{{b.product.name}}</label>{% endfor %}</details>{% endif %}
 <template id="unit-list">{% for u in units %}<option>{{u}}</option>{% endfor %}</template>
 {% for b in quick %}
@@ -14,11 +14,11 @@
 <small>{{'%g'|format(b.quantity)}} {{b.quantity_unit}} · {{b.storage_location or 'Stock'}} · {{b.brand or ''}} #{{b.id}} {% if b.is_opened %} · Open{% endif %}</small>
 <form class="inline" action="/quick/{{b.id}}" method="post">
 <input type="hidden" name="stamp" value="{{b.form_stamp}}">
-<input name="quantity" aria-label="Amount" type="number" step="any" min="0.000001" required placeholder="Qty" {% if b.quantity_unit.lower() in ['item','items','portion','portions'] %}value="1"{% endif %}>
-<select aria-label="Unit" name="unit"><option>{{b.quantity_unit}}</option></select><button>Log</button></form></article>
+<input name="quantity" aria-label="Amount" type="number" step="any" min="0.000001" required placeholder="Qty" {% if b.log_unit.lower() in ['item','items','portion','portions'] %}value="1"{% endif %}>
+<select aria-label="Unit" name="unit"><option>{{b.log_unit}}</option>{% if b.log_unit!=b.quantity_unit and b.quantity_unit not in units %}<option>{{b.quantity_unit}}</option>{% endif %}</select><button>Log</button></form></article>
 {% endfor %}
 <p id="none" hidden>No matching stock available for quick logging.</p>
-<a href="/inventory">View inventory</a></section>
+<div class="row"><a href="/inventory">View inventory</a><a href="/inventory/manage">Manage units</a></div></section>
 <section class="card"><div class="row"><h2 style="margin:0">Today</h2><a href="/plan">Five-day plan</a></div>
 {% if meals|length>3 %}<details><summary>Show {{meals|length}} entries</summary>{% endif %}
 {% for e,name in meals %}<article class="row"><div><small>{{e.slot}}</small>{{name}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}</div>{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount)}}">Cook</a>{% endif %}</article>
@@ -64,7 +64,8 @@ function filterFood(){
   if(!row.hidden){
    count++;
    const units=row.querySelector('select');
-   if(units.options.length===1){
+   if(!units.dataset.ready){
+    units.dataset.ready="1";
     for(const option of document.getElementById('unit-list').content.querySelectorAll('option')){
      if(option.value!==units.value)units.append(option.cloneNode(true));
     }

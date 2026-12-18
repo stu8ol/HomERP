@@ -4,34 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Working 5 day plan">
-      <change afterPath="$PROJECT_DIR$/erp/home.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/erp/web_recipe.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/_navigation.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/_shell.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/home.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/import.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/summary.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/tasks.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_quick_actions.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_v010.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/planner.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/shopping.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/shopping.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/compact.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/compact.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/inventory.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/home.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/home.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/home.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/home.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/inventory_manage.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/inventory_manage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/plan.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/plan.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/receipt.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/receipt.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/recipe_detail.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipe_detail.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/recipe_edit.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipe_edit.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/recipes.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipes.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/shopping.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/shopping.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/supermarket.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/supermarket.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_v010.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_v010.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -70,15 +50,15 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "git-widget-placeholder": "master",
-    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/tests",
+    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/erp",
     "settings.editor.selected.configurable": "terminal"
   }
 }]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
     </key>
@@ -238,7 +218,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797550951238</updated>
     </task>
-    <option name="localTasksCounter" value="18" />
+    <task id="LOCAL-00018" summary="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer">
+      <option name="closed" value="true" />
+      <created>1797558710654</created>
+      <option name="number" value="00018" />
+      <option name="presentableId" value="LOCAL-00018" />
+      <option name="project" value="LOCAL" />
+      <updated>1797558710654</updated>
+    </task>
+    <option name="localTasksCounter" value="19" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -259,6 +247,7 @@
     <MESSAGE value="Updated to do correct uncertainty handling and warnings when stock is low" />
     <MESSAGE value="About to move to meal planning" />
     <MESSAGE value="Working 5 day plan" />
-    <option name="LAST_COMMIT_MESSAGE" value="Working 5 day plan" />
+    <MESSAGE value="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer" />
+    <option name="LAST_COMMIT_MESSAGE" value="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer" />
   </component>
 </project>

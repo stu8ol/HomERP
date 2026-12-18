@@ -156,3 +156,55 @@ def test_replay_after_undo_and_legacy_form(db):
     with s() as session:
         assert session.get(Batch,1).quantity==6
     assert rendered_stamp(c)!=first
+
+
+def test_weighed_item_shortcut(db,monkeypatch):
+    from erp import measurements
+    sessions,client=db
+    monkeypatch.setattr(measurements,'SessionLocal',sessions)
+    pid=inventory.create_product('Apples','g')
+    bid=inventory.add_stock(pid,750,'g')
+    def shortcut():
+        return re.search(fr'<form data-product="{pid}".*?</form>',client.get('/').text)
+    assert not shortcut()
+    client.post(f'/products/{pid}/preferred-unit',data={'unit':'item'})
+    assert not shortcut()
+    client.post(f'/products/{pid}/measurements/unit-mass',data={'units_count':5,'total_mass_g':750})
+    form=shortcut()[0]
+    assert 'name="unit" value="item"' in form
+    stamp=re.search('name="stamp" value="([^"]+)"',form)[1]
+    for _ in range(2):
+        client.post(f'/quick/{bid}',data=dict(stamp=stamp,quantity=1,unit='item'))
+    with sessions() as session:
+        batch=session.get(Batch,bid)
+        assert (batch.quantity,batch.quantity_unit)==(600,'g')
+        tid=home.latest(session,bid).id
+    client.post(f'/quick/undo/{tid}')
+    with sessions() as session:
+        assert session.get(Batch,bid).quantity==750
+    client.post(f'/products/{pid}/preferred-unit',data={'unit':'g'})
+    assert not shortcut()
+
+
+def test_less_than_one_item_and_changed_estimate(db):
+    sessions,client=db
+    pid=inventory.create_product('Apples','item')
+    bid=inventory.add_stock(pid,0.15,'kg')
+    with sessions.begin() as s:
+        s.get(Batch,bid).product.unit_mass_g=150
+    page=client.get('/').text
+    form=re.search(fr'<form data-product="{pid}".*?</form>',page)[0]
+    stamp=re.search('name="stamp" value="([^"]+)"',form)[1]
+    with sessions.begin() as s:
+        s.get(Batch,bid).product.unit_mass_g=160
+    client.post(f'/quick/{bid}',data=dict(stamp=stamp,quantity=1,unit='item'))
+    assert f'data-product="{pid}"' not in client.get('/').text
+    with sessions() as s:
+        assert s.get(Batch,bid).quantity==0.15
+
+
+def test_reject_invalid_preference(db):
+    sessions,client=db
+    assert client.post('/products/1/preferred-unit',data={'unit':'unknown'}).status_code==400
+    with sessions() as s:
+        assert s.get(Batch,1).product.preferred_unit=='item'

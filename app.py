@@ -574,6 +574,8 @@ def save_unit_mass_measurement(product_id):
     except Exception as exc:
         logger.exception('Conversion measurement failed')
         flash(str(exc) if isinstance(exc, ValueError) else 'Could not save measurement.', 'error')
+    if request.form.get('manage'):
+        return redirect(url_for('inventory_management',expanded=product_id,_anchor=f'pref-{product_id}'))
     return redirect(request.referrer or url_for('inventory_management'))
 
 @app.post('/history/interaction')

@@ -9,7 +9,7 @@ from erp.history import Event
 from erp.inventory import change_stock_in_session
 from erp.expiry import date_fields, usable_for_normal_allocation
 from erp.planner import Entry, SLOTS
-from erp.conversions import DISPLAY_UNITS
+from erp.conversions import DISPLAY_UNITS, convert
 from erp import shopping
 
 home = Blueprint('home', __name__)
@@ -19,7 +19,9 @@ def form_stamp(batch, transaction_id):
     # SQLite can store identical timestamps for successive writes. The ledger
     # advances even when a consumption and its undo restore the same quantity.
     return '|'.join(map(str, (batch.id, transaction_id, batch.updated_at,
-                             batch.quantity, batch.quantity_unit, *date_fields(batch))))
+                             batch.quantity, batch.quantity_unit, *date_fields(batch),
+                             batch.product.preferred_unit, batch.product.unit_mass_g,
+                             batch.product.density_g_ml)))
 
 
 def current_stamp(s, batch):
@@ -68,6 +70,44 @@ def group_dates(batches, today):
     return groups
 
 
+COUNT_UNITS = ('item','items','portion','portions')
+
+
+def quick_units(b):
+    """Keep native count shortcuts and support weighed stock by preference."""
+    native = b.quantity_unit
+    preferred = b.product.preferred_unit or native
+    if preferred.lower() in COUNT_UNITS:
+        preferred = preferred.lower().rstrip('s')
+    if preferred not in DISPLAY_UNITS:
+        preferred = native
+    try:
+        cost = 1 if preferred == native else convert(1,preferred,native,b.product,b)['quantity']
+    except ValueError:
+        preferred, cost = native, 1
+    b.log_unit = preferred
+    b.shortcut_unit = None
+    b.shortcut_cost = None
+    if preferred.lower() in COUNT_UNITS and 0 < cost <= b.quantity:
+        b.shortcut_unit, b.shortcut_cost = preferred, cost
+    elif native.lower() in COUNT_UNITS and b.quantity >= 1:
+        b.shortcut_unit, b.shortcut_cost = native, 1
+
+
+@home.post('/products/<int:pid>/preferred-unit')
+def preference(pid):
+    unit=request.form.get('unit','')
+    if unit and unit not in DISPLAY_UNITS:
+        abort(400)
+    with SessionLocal.begin() as s:
+        product=s.get(Product,pid)
+        if not product:
+            abort(404)
+        product.preferred_unit=unit or None
+        flash(f'{product.name} · preferred unit saved.', 'success')
+    return redirect(url_for('inventory_management',expanded=pid,_anchor=f'pref-{pid}'))
+
+
 @home.get('/')
 def index():
     today = date.today()
@@ -85,7 +125,8 @@ def index():
         quick.sort(key=rank)
         favourites = {}
         for b in quick:
-            if b.quantity >= 1 and b.quantity_unit.lower() in ('item','items','portion','portions'):
+            quick_units(b)
+            if b.shortcut_unit:
                 favourites.setdefault(b.product_id,b.id)
         meals = []
         for row in s.scalars(select(Entry).where(Entry.day==today).order_by(Entry.id)):
@@ -115,7 +156,9 @@ def consume(bid):
             qty = float(request.form['quantity'])
             change_stock_in_session(s,bid,qty,unit,TransactionType.CONSUME,'quick')
             s.flush()
-            message = (latest(s,bid).id, f'Logged {qty:g} {unit} · {b.product.name}')
+            tx=latest(s,bid)
+            detail=f' ({-tx.quantity_delta:.5g} {tx.quantity_unit})' if unit!=tx.quantity_unit else ''
+            message = (tx.id, f'Logged {qty:g} {unit}{detail} · {b.product.name}')
         flash(message,'undo')
     except ValueError as exc:
         flash(str(exc),'error')
