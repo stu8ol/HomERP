@@ -127,32 +127,83 @@ ALIASES = {alt:u for u,words in {
     'oz':'oz ounce ounces','item':'item items','portion':'portion portions'}.items() for alt in words.split()}
 
 
+def split_notes(text):
+    """Collect balanced groups before splitting preparation at a comma."""
+    plain, notes, start, depth = [], [], 0, 0
+    for idx, char in enumerate(text):
+        if char == '(':
+            if not depth:
+                start = idx + 1
+            depth += 1
+        elif char == ')' and depth:
+            depth -= 1
+            if not depth:
+                note = text[start:idx].strip(' ,;')
+                while note.startswith('(') and note.endswith(')') and '(' not in note[1:-1]:
+                    note = note[1:-1].strip(' ,;')
+                if note:
+                    notes.append(note)
+                plain.append(' ')
+        elif not depth:
+            plain.append(char)
+    if depth:
+        return text, []
+    return ' '.join(''.join(plain).split()), notes
+
+
 def ingredient(line,au):
     original=clean(line)
-    raw=original
+    raw, notes=split_notes(original)
     for ch,val in zip('½¼¾⅓⅔⅛⅜⅝⅞','1/2 1/4 3/4 1/3 2/3 1/8 3/8 5/8 7/8'.split()):
         raw=raw.replace(ch,' '+val)
     raw=raw.strip().replace('⁄','/')
-    m=re.match(r'^(\d+\s+\d+/\d+|\d+/\d+|\d*\.\d+|\d+)\s*(.*)$',raw)
+    number=r'(?:\d+\s+\d+/\d+|\d+/\d+|\d*\.\d+|\d+)'
+    m=re.match(r'^('+number+r')\s*(.*)$',raw)
     row=dict(original_text=original,ingredient_name=original,quantity=None,quantity_unit=None)
-    if not m:
-        return row
-    amount=float(sum(Fraction(n) for n in m[1].split()))
-    rest=m[2].strip()
-    match=re.match(r'([a-zA-Z]+)\b\.?\s*(.*)',rest)
-    unit=ALIASES.get(match[1].lower()) if match else None
-    if unit:
-        if au and unit in ('cup','tsp','tbsp'):
-            unit='au_'+unit
-        rest=match[2]
-    elif re.match(r'^(?:[\d/–—-]|to\b|x\b|pinch|handful|bunch|clove|slice|can\b|tin\b|pack|large handful)',rest,re.I):
-        return row
-    else:
-        unit='item'
+    amount=unit=None
+    rest=raw
+    if m:
+        try:
+            amount=float(sum(Fraction(n) for n in m[1].split()))
+        except (ValueError,ZeroDivisionError,OverflowError):
+            return row
+        rest=m[2].strip()
+        match=re.match(r'([a-zA-Z]+)\b\.?\s*(.*)',rest)
+        unit=ALIASES.get(match[1].lower()) if match else None
+        if unit:
+            rest=match[2]
+            # A slash can denote equivalent measurements. Never sum both amounts.
+            alt=re.match(r'^/\s*('+number+r')\s*([a-zA-Z]+)\b\s*(.*)',rest)
+            if alt:
+                second=ALIASES.get(alt[2].lower())
+                dimensions=({'g','kg','lb','oz'},{'ml','l','cup','tbsp','tsp'})
+                if second!=unit and any({unit,second} <= group for group in dimensions):
+                    rest=alt[3].lstrip(' /')
+            if au and unit in ('cup','tsp','tbsp'):
+                unit='au_'+unit
+        elif re.match(r'^(?:[\d/–—-]|to\b|x\b|pinch|handful|bunch|clove|slice|can\b|tin\b|pack|large handful)',rest,re.I):
+            return row
+        else:
+            unit='item'
+    elif re.match(r'^(?:a\s+)?pinch\s+',rest,re.I):
+        rest=re.sub(r'^(?:a\s+)?pinch\s+(?:of\s+)?','',rest,flags=re.I)
+        notes.insert(0,'Pinch')
     if not rest or rest.startswith(('/', '-', '–','—')) or re.match(r'^to\s+\d',rest):
         return row
+    if amount is None and ' – ' in rest:
+        rest,examples=rest.split(' – ',1)
+        notes.insert(0,examples)
     name,_,prep=rest.partition(',')
-    row.update(quantity=amount,quantity_unit=unit,ingredient_name=name.strip(),preparation=prep.strip())
+    if prep.strip():
+        notes.insert(0,prep.strip())
+    name,_,alternative=name.partition(' / ')
+    if alternative:
+        notes.insert(0,'Also listed as '+alternative.strip())
+    if not name.strip():
+        return row
+    optional=any(re.match(r'^optional\b',n,re.I) for n in notes)
+    row.update(quantity=amount,quantity_unit=unit,ingredient_name=name.strip(),
+               preparation=' · '.join(n for n in notes if n.lower()!='optional'),is_optional=optional)
     return row
 
 

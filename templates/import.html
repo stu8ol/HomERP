@@ -9,7 +9,7 @@
 <label>Ingredient<input name="food{{j}}" value="{{i.ingredient_name}}"></label>
 <div class="row"><label>Amount<input type="number" step="any" min="0" name="qty{{j}}" value="{{i.quantity if i.quantity is not none else ''}}"></label>
 <label>Unit<select name="unit{{j}}"><option value="">Choose…</option>{% for u in kitchen_units %}<option {% if i.quantity_unit==u %}selected{% endif %}>{{u}}</option>{% endfor %}</select></label></div>
-<label>Preparation<input name="prep{{j}}" value="{{i.preparation or ''}}"></label>
+<label>Preparation and notes<textarea rows="2" name="prep{{j}}">{{i.preparation or ''}}</textarea></label>
 <div class="row"><label class="row"><input style="width:20px;min-height:20px" type="checkbox" name="optional{{j}}" {% if i.is_optional %}checked{% endif %}>Optional</label>
 <label class="row"><input style="width:20px;min-height:20px" type="checkbox" name="drop{{j}}">Remove</label></div></section>{% endfor %}
 <label>Method<textarea rows="12" name="method">{{draft.method}}</textarea></label>
