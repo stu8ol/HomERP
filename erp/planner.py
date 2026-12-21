@@ -5,7 +5,7 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for
 from erp.database import Base, SessionLocal
 from erp.models import Product, Recipe
 from erp.recipes import list_recipes
-from erp import shopping
+from erp import shopping, forecast
 from erp.conversions import DISPLAY_UNITS
 
 planner = Blueprint('planner', __name__)
@@ -90,11 +90,26 @@ def page():
                     s.execute(delete(Entry).where(Entry.day.in_(days)))
                 flash('Five-day plan cleared. Shopping list and inventory unchanged.', 'success')
                 return redirect(url_for('planner.page',start=start))
-            if request.form['action']=='shopping':
-                with SessionLocal() as s:
-                    plans, extras = demand(s, days)
-                shopping.generate(plans, extras)
-                return redirect(url_for('shopping_page'))
+            if request.form['action'] in ('shopping','swap'):
+                with SessionLocal.begin() as s:
+                    from sqlalchemy import text
+                    s.execute(text('BEGIN IMMEDIATE'))
+                    entries = list(s.scalars(select(Entry).where(Entry.day.in_(days)).order_by(Entry.id)))
+                    if not entries:
+                        raise ValueError('Add a meal or snack first')
+                    swapping = request.form['action']=='swap'
+                    preview = forecast.simulate(s, entries, days, SLOTS, swapping)
+                    if not swapping:
+                        forecast.publish(s,preview)
+                        return redirect(url_for('shopping_page'))
+                    choice = next((x for x in preview['swaps'] if x['stamp']==request.form.get('stamp')),None)
+                    if not choice:
+                        raise ValueError('Plan or stock changed. Review the new suggestions.')
+                    for e in entries:
+                        if e.id in choice['ids']:
+                            e.day = choice['b'] if e.day==choice['a'] else choice['a']
+                flash('Meal dates swapped. Rebuild shopping to update the list.','success')
+                return redirect(url_for('planner.page',start=start))
             with SessionLocal.begin() as s:
                 update(s, days, request.form)
         except (ValueError,KeyError,OverflowError) as exc:
@@ -111,4 +126,4 @@ def page():
         names = {'recipe-'+str(r['id']):r['name'] for r in recipes}
         names.update({'product-'+str(p.id):p.name for p in products})
         return render_template('plan.html', days=days, slots=SLOTS, entries=entries,
-                               recipes=recipes, products=products, names=names)
+                               recipes=recipes, products=products, names=names, preview=forecast.simulate(s,entries,days,SLOTS) if entries else None)

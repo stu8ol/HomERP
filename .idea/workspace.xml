@@ -4,13 +4,20 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer">
-      <change afterPath="$PROJECT_DIR$/tests/test_web_ingredients.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="About to implement date aware planning">
+      <change afterPath="$PROJECT_DIR$/erp/forecast.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/market.js" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/offline_trial.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_trial.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/web_recipe.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/web_recipe.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/import.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/import.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/history.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/history.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/planner.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/shopping.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/shopping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/plan.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/plan.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/shopping.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/shopping.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/supermarket.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/supermarket.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -56,10 +63,10 @@
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
@@ -225,7 +232,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797558710654</updated>
     </task>
-    <option name="localTasksCounter" value="19" />
+    <task id="LOCAL-00019" summary="About to implement date aware planning">
+      <option name="closed" value="true" />
+      <created>1797883112528</created>
+      <option name="number" value="00019" />
+      <option name="presentableId" value="LOCAL-00019" />
+      <option name="project" value="LOCAL" />
+      <updated>1797883112528</updated>
+    </task>
+    <option name="localTasksCounter" value="20" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -247,6 +262,7 @@
     <MESSAGE value="About to move to meal planning" />
     <MESSAGE value="Working 5 day plan" />
     <MESSAGE value="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer" />
-    <option name="LAST_COMMIT_MESSAGE" value="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer" />
+    <MESSAGE value="About to implement date aware planning" />
+    <option name="LAST_COMMIT_MESSAGE" value="About to implement date aware planning" />
   </component>
 </project>

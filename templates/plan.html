@@ -8,7 +8,7 @@
 #editor{scroll-margin-top:10px} #editor select{max-width:100%}
 @media(max-width:540px){.day{grid-template-columns:5.5em 1fr;gap:6px}}
 </style>{% include '_navigation.html' %}<main><header><h1>Five-day plan</h1></header>
-{% for message in get_flashed_messages() %}<p class="message error">{{message}}</p>{% endfor %}
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="message {{category}}">{{message}}</p>{% endfor %}
 <form><label>Starting on<input type="date" name="start" value="{{days[0]}}" required></label><button>Show five days</button></form>
 {% if entries %}
 <form method="post" action="{{url_for('planner.page',start=days[0])}}" onsubmit="return confirm('Remove all {{entries|length}} entries from {{days[0]}} through {{days[-1]}}? Your shopping list and inventory will stay unchanged.')">
@@ -25,8 +25,23 @@
 <label id="units">Unit<select name="unit">{% for u in kitchen_units %}<option>{{u}}</option>{% endfor %}</select></label>
 <label>Consecutive days<select name="repeat"></select></label>
 <button name="action" value="save">Save to plan</button><button type="button" onclick="location.reload()">Reset</button></form></section>
-<p>Planning leaves stock unchanged. The shopping list includes every entry in these five days. It replaces previous recipe lines and keeps manual additions.</p>
-<form method="post"><button name="action" value="shopping" {% if not entries %}disabled{% endif %}>Build shopping list · {{entries|length}} entries</button></form>
+ {% if preview %}
+<section class="card"><h2>Stock through {{days[-1].strftime('%a %d %b')}}</h2>
+{% if preview.soon %}<strong>Use sooner · surplus after planned meals</strong>
+{% for d,label in preview.soon %}<p>{{label}}</p>{% endfor %}{% endif %}
+{% for x in preview.swaps %}
+<form method="post" action="{{url_for('planner.page',start=days[0])}}">
+<p>Bring forward {{x.reason}} while in date. Swap both complete {{x.slot|lower}} slots?</p>
+{% for d in [x.a,x.b] %}<p>{{d.strftime('%a %d %b')}} · {% for e in entries if e.day==d and e.slot==x.slot %}{{names[('recipe-' ~ e.recipe_id) if e.recipe_id else ('product-' ~ e.product_id)]}}{{', ' if not loop.last}}{% endfor %}</p>{% endfor %}
+<input type="hidden" name="stamp" value="{{x.stamp}}"><button name="action" value="swap">Confirm swap</button></form>
+{% endfor %}
+<details><summary>Meal-by-meal allocation · {{preview.rows|length}} requirements</summary>
+{% for r in preview.rows %}<p><strong>{{r.day.strftime('%a %d')}} · {{r.slot}} · {{r.ingredient_name}}</strong>
+<br>{{r.decision|capitalize}} {% if r.missing %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% endif %}<br>{{r.detail}}</p>{% endfor %}</details>
+<p class="muted">Use-by is a hard limit. Check best-before, estimates and unknown dates. Swaps require coverage for both meals.</p></section>
+{% endif %}
+<p>Planning leaves stock unchanged. The shopping list includes every entry in these five days. Rebuilding keeps manual additions and carries over ticks and dates for unchanged plan lines. Sync the phone first.</p>
+<form method="post" action="{{url_for('planner.page',start=days[0])}}"><button name="action" value="shopping" {% if not entries %}disabled{% endif %}>Build shopping list · {{entries|length}} entries</button></form>
 {% for d in days %}<section class="card"><h2>{{d.strftime('%A %d %B')}}</h2>
 {% for slot in slots %}<div class="day"><strong>{{slot}}</strong><div>
 {% for e in entries if e.day==d and e.slot==slot %}

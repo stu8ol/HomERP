@@ -429,6 +429,8 @@ def shopping_page():
                 except Exception:
                     logger.exception('Shopping-list enrichment failed; continuing with saved product data')
                 shopping.generate(plans)
+            elif action=='schedule':
+                shopping.schedule(request.form)
             elif action=='clear':
                 shopping.clear()
             elif action=='add':
@@ -442,7 +444,18 @@ def shopping_page():
             logger.exception('Shopping list operation failed')
             flash(str(exc),'error')
         return redirect(url_for('shopping_page'))
-    return render_template('shopping.html',items=shopping.list_items(),recipes=list_recipes())
+    return render_template('shopping.html',items=sorted(shopping.list_items(),key=lambda i:max(date.today(),i.buy_on or date.today())),today=date.today(),recipes=list_recipes())
+
+@app.post('/shopping/sync')
+def sync_market():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload,dict):
+        return jsonify(error='JSON required'),400
+    try:
+        return jsonify(accepted=shopping.sync_checks(payload.get('changes'),session.setdefault('trip',history.uid())))
+    except ValueError as exc:
+        return jsonify(error=str(exc)),400
+
 
 @app.route('/shopping/shop', methods=['GET','POST'])
 def supermarket_page():
@@ -626,7 +639,8 @@ if __name__ == '__main__':
     # Keep schema evolution in the existing automatic startup migration path.
     # create_all() creates new tables but does not add columns to existing ones.
     additions = {
-        'shopping_items': {'history_id': 'VARCHAR(36)'},
+        'shopping_items': {'history_id': 'VARCHAR(36)', 'revision':'VARCHAR(36)',
+                           'buy_on':'DATE', 'need_on':'DATE','freeze':'BOOLEAN DEFAULT 0'},
         'batches': {
             'retained_kind': 'VARCHAR(30)',
             'best_before_date': 'DATE',
@@ -657,6 +671,7 @@ if __name__ == '__main__':
             for name, sql_type in table_additions.items():
                 if name not in columns:
                     conn.execute(text(f'ALTER TABLE {table_name} ADD COLUMN {name} {sql_type}'))
+        conn.execute(text("UPDATE shopping_items SET revision=lower(hex(randomblob(16))) WHERE revision IS NULL"))
         conn.execute(text("UPDATE batches SET estimated_expiry_date = expiry_date WHERE expiry_type = 'estimated' AND expiry_date IS NOT NULL AND estimated_expiry_date IS NULL"))
         conn.execute(text("UPDATE batches SET best_before_date = expiry_date WHERE (expiry_type IS NULL OR expiry_type NOT IN ('estimated','use_by')) AND expiry_date IS NOT NULL AND best_before_date IS NULL"))
         conn.execute(text("UPDATE batches SET use_by_date = expiry_date WHERE expiry_type = 'use_by' AND expiry_date IS NOT NULL AND use_by_date IS NULL"))

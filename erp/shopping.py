@@ -25,6 +25,21 @@ from erp import history
 
 class ShoppingItem(Base):
     __tablename__ = 'shopping_items'
+    revision: Mapped[str] = mapped_column(String(36),default=history.uid,onupdate=history.uid)
+    buy_on: Mapped[date | None]
+    need_on: Mapped[date | None]
+    freeze: Mapped[bool] = mapped_column(Boolean,default=False)
+
+    @property
+    def due(self):
+        return not self.buy_on or self.buy_on <= date.today()
+
+    @property
+    def freezable(self):
+        import re
+        return self.need_on and self.need_on > date.today() and bool(re.search(
+            r'\b(chicken|lamb|beef|pork|turkey|salmon|fish|prawns?|mince|bread|pita)\b',self.name,re.I))
+
     history_id: Mapped[str | None] = mapped_column(String(36))
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
@@ -250,7 +265,7 @@ def finish_trip(token):
     with SessionLocal.begin() as s:
         if not s.get(history.Trip, token):
             rows = s.scalars(select(ShoppingItem).where(ShoppingItem.source != 'stock_check'))
-            s.add(history.Trip(id=token, items=[history.line(i) for i in rows]))
+            s.add(history.Trip(id=token, items=[history.line(i) for i in rows if i.due]))
             history.event(s, 'trip_finished', token)
 
 def list_items():
@@ -270,6 +285,7 @@ def department_groups():
     """Classify only uncached names; failures never prevent shopping."""
     with SessionLocal.begin() as s:
         items = list(s.scalars(select(ShoppingItem).where(ShoppingItem.source != "stock_check").order_by(ShoppingItem.name)))
+        items = [i for i in items if i.due]
         keys = {i.id: ('product:'+str(i.product_id) if i.product_id else 'name:'+normalize(i.name)) for i in items}
         cached = {r.key:r.department for r in s.scalars(select(ShoppingDepartment))}
         pending = {}
@@ -295,3 +311,47 @@ def department_groups():
         # Commit cache while returning detached, loaded shopping rows.
         for i in items: s.expunge(i)
         return [(d,rows) for d,rows in groups if rows], checked
+
+
+def schedule(form):
+    with SessionLocal.begin() as s:
+        i = s.get(ShoppingItem,int(form['item_id']))
+        if not i or not i.need_on or i.checked or i.source=='stock_check' or i.revision!=form['revision']:
+            raise ValueError('Shopping line changed. Refresh and try again.')
+        mode = form['mode']
+        if mode not in ('now','date','freeze') or (mode=='freeze' and not i.freezable):
+            raise ValueError('Invalid purchase option')
+        day = date.fromisoformat(form['day']) if mode=='date' else date.today()
+        if not date.today() <= day <= max(date.today(),i.need_on):
+            raise ValueError('Buy by the first planned use')
+        i.buy_on, i.freeze = day, mode=='freeze'
+        history.event(s,'scheduled',item=i.history_id,line=history.line(i))
+
+
+def sync_checks(changes,trip):
+    """Set desired values under SQLite's write lock. Replays are idempotent."""
+    from hashlib import sha256
+    from sqlalchemy import text
+    if not isinstance(changes,list) or len(changes)>1000:
+        raise ValueError('Invalid batch')
+    accepted = {}
+    with SessionLocal.begin() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        for change in changes:
+            if not isinstance(change,dict):
+                raise ValueError('Invalid change')
+            key, rev, value = (change.get(k) for k in ('id','revision','checked'))
+            if type(key)!=int or type(value)!=bool or not isinstance(rev,str) or not 1<=len(rev)<=36:
+                raise ValueError('Invalid change')
+            i = s.get(ShoppingItem,key)
+            if not i or i.source=='stock_check' or not i.due:
+                continue
+            new = sha256(f'{key}/{rev}/{value}'.encode()).hexdigest()[:32]
+            if i.revision==rev:
+                if i.checked!=value:
+                    i.checked, i.revision = value,new
+                    history.event(s,'checked' if value else 'unchecked',trip,i.history_id,line=history.line(i))
+                accepted[rev]=i.revision
+            elif i.revision==new and i.checked==value:
+                accepted[rev]=new
+    return accepted

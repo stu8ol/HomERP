@@ -82,7 +82,9 @@ def record(s, assessment, requirement, decision, prediction, result):
 
 def line(i):
     return dict(id=i.id, name=i.name, product_id=i.product_id, quantity=i.quantity,
-                unit=i.unit, source=i.source, checked=i.checked, item_id=i.history_id, note=i.note)
+                unit=i.unit, source=i.source, checked=i.checked, item_id=i.history_id, note=i.note,
+                buy_on=str(i.buy_on) if i.buy_on else None, need_on=str(i.need_on) if i.need_on else None,
+                freeze=bool(i.freeze))
 
 
 def measure(s, item_id, batch_id, quantity):
