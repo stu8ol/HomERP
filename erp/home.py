@@ -111,6 +111,7 @@ def preference(pid):
 
 @home.get('/')
 def index():
+    from erp.recommendations import GROUPS
     today = date.today()
     with SessionLocal() as s:
         batches = stock(s)
@@ -135,7 +136,7 @@ def index():
             meals.append((row,name))
         meals.sort(key=lambda pair:SLOTS.index(pair[0].slot))
         by_id={b.id:b for b in quick}
-        return render_template('home.html',quick=quick,hot=[by_id[k] for k in favourites.values()],
+        return render_template('home.html',advice_groups=GROUPS,quick=quick,hot=[by_id[k] for k in favourites.values()],
                                groups=group_dates(batches,today),cooks=recent_cooks(s),meals=meals,units=DISPLAY_UNITS)
 
 
@@ -326,3 +327,17 @@ def correct_cook(token,tid):
     except ValueError as exc:
         flash(str(exc),'error')
     return redirect(url_for('home.summary',token=token))
+
+
+@home.post('/recommend')
+def recommend():
+    from flask import jsonify
+    from erp import recommendations
+    body=request.get_json(silent=True)
+    if not isinstance(body,dict):
+        abort(400)
+    with SessionLocal() as s:
+        options, info = recommendations.collect(s)
+    response=jsonify(recommendations.choose(options,info,body))
+    response.headers['Cache-Control']='no-store'
+    return response
