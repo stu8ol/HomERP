@@ -1,0 +1,15 @@
+{% for cook in cooks %}
+<article class="meal-row">
+<a href="{{url_for('home.summary',token=cook.token)}}" style="display:block;text-decoration:none">
+<strong>{{cook.title}}</strong>
+{% if cook.sides %}<div style="font-weight:400">+ {{cook.sides|join(' · ')}}</div>{% endif %}
+<div class="row"><small style="font-weight:400"><time class="cook-time" datetime="{{cook.when.isoformat()}}">{{cook.when.strftime('%d %b %Y, %H:%M UTC')}}</time></small><span style="font-size:14px">Details ›</span></div>
+</a>
+</article>
+{% else %}<p class="muted">Meals will appear here when you record a completed cook.</p>{% endfor %}
+<script>
+(() => {
+ const local = new Intl.DateTimeFormat('en-AU', {weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+ document.querySelectorAll('time.cook-time').forEach(t => {t.textContent = local.format(new Date(t.dateTime));});
+})();
+</script>

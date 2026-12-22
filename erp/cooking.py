@@ -25,7 +25,8 @@ def execute(recipe_id, inputs, outputs, token, item_ids=None):
         s.execute(text('BEGIN IMMEDIATE'))
         if s.scalar(select(Transaction.id).where(Transaction.note==note).limit(1)):
             raise ValueError('This cook was already recorded')
-        if not s.get(Recipe,recipe_id):
+        recipe = s.get(Recipe,recipe_id)
+        if not recipe:
             raise ValueError('Unknown recipe')
         if not inputs and not outputs:
             raise ValueError('Nothing to record')
@@ -54,6 +55,6 @@ def execute(recipe_id, inputs, outputs, token, item_ids=None):
                        expiry_date=expiry,retained_kind=kind,expiry_type='estimated' if expiry else None,
                        expiry_source='cook_plan' if expiry else None)
         from erp import history
-        history.event(s, 'cooked', token, recipe_id=recipe_id, inputs=inputs,
+        history.event(s, 'cooked', token, recipe_id=recipe_id, recipe_name=recipe.name, inputs=inputs,
                       outputs=outputs, item_ids=item_ids or [])
     return token

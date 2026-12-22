@@ -1,5 +1,5 @@
 {% extends '_shell.html' %}{% set title='Cook complete' %}{% block body %}
-<h2>{{recipe.name if recipe else 'Meal'}}</h2>
+<h2>{{recorded_name or (recipe.name if recipe else 'Meal')}}</h2>
 <p class="muted">{{used|length}} {{'batch' if used|length==1 else 'batches'}} used · {{saved|length}} saved</p>
 {% if low %}<p class="message">Low or out now · {{low|join(', ')}}</p>{% endif %}
 <section class="card"><h2>Used &amp; remaining</h2><small>As recorded at the end of this cook</small>

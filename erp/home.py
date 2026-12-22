@@ -6,6 +6,7 @@ from sqlalchemy.orm import joinedload
 from erp.database import SessionLocal
 from erp.models import Batch, Transaction, TransactionType, Recipe, Product
 from erp.history import Event
+from erp.meal_history import recent as recent_cooks
 from erp.inventory import change_stock_in_session
 from erp.expiry import date_fields, usable_for_normal_allocation
 from erp.planner import Entry, SLOTS
@@ -135,7 +136,7 @@ def index():
         meals.sort(key=lambda pair:SLOTS.index(pair[0].slot))
         by_id={b.id:b for b in quick}
         return render_template('home.html',quick=quick,hot=[by_id[k] for k in favourites.values()],
-                               groups=group_dates(batches,today),meals=meals,units=DISPLAY_UNITS)
+                               groups=group_dates(batches,today),cooks=recent_cooks(s),meals=meals,units=DISPLAY_UNITS)
 
 
 def latest(s,bid):
@@ -258,6 +259,20 @@ def tasks():
         return render_template('tasks.html',rows=selected,minutes=minutes,today=today)
 
 
+@home.get('/meals')
+def meal_history():
+    page = request.args.get('page',1,type=int)
+    if not 1 <= page <= 1000000:
+        abort(404)
+    size = 20
+    with SessionLocal() as s:
+        rows = recent_cooks(s,size+1,(page-1)*size)
+    if page>1 and not rows:
+        abort(404)
+    return render_template('meal_history.html', cooks=rows[:size],
+                           older=len(rows)>size, page=page)
+
+
 @home.route('/cooked/<uuid:token>',methods=['GET','POST'])
 def summary(token):
     key=str(token)
@@ -281,7 +296,7 @@ def summary(token):
                 if all(b.quantity is not None and b.quantity <= (b.quantity_uncertainty or 0)
                        for b in available):
                     low.append(product.name)
-            return render_template('summary.html',recipe=recipe,used=used,saved=saved,
+            return render_template('summary.html',recipe=recipe,recorded_name=event.details.get('recipe_name'),used=used,saved=saved,
                                    current=current,low=low,token=key,
                                    products={t.batch.product_id:t.batch.product.name for t in used})
     existing={i.name.casefold() for i in shopping.list_items() if not i.checked and i.source!='stock_check'}

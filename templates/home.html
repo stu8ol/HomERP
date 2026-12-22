@@ -30,6 +30,10 @@
 <small>{{b.storage_location or 'Stock'}}{% if b.brand %} · {{b.brand}}{% endif %}</small>
 {% for d,label in dates %}<div>{{label}} · {{d.strftime('%d %b %Y')}}</div>{% endfor %}</article>{% else %}Nothing here.{% endfor %}
 </details></article>{% endfor %}<small>Use soon covers today and the next three days. Estimates are approximate.</small></section>
+<section class="card" id="recent-meals">
+<div class="row"><h2 style="margin:0">Recently cooked</h2><a href="{{url_for('home.meal_history')}}">Full history</a></div>
+{% include '_meal_rows.html' %}
+</section>
 <script>
 const find=document.getElementById('find');
 const shortcuts=document.getElementById('quick');

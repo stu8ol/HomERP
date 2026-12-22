@@ -1,0 +1,9 @@
+{% extends '_shell.html' %}{% set title='Meal history' %}{% block body %}
+<a href="{{url_for('home.index',_anchor='recent-meals')}}">‹ Dashboard</a>
+<section class="card">{% include '_meal_rows.html' %}</section>
+{% if older or page>1 %}<nav class="row" aria-label="Meal history pages">
+{% if page>1 %}<a href="{{url_for('home.meal_history',page=page-1)}}">‹ Newer</a>{% endif %}
+<small>Page {{page}}</small>
+{% if older %}<a href="{{url_for('home.meal_history',page=page+1)}}">Older ›</a>{% endif %}
+</nav>{% endif %}
+{% endblock %}
