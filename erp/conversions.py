@@ -4,6 +4,7 @@ from erp.quantity import Q
 from erp.database import SessionLocal
 from erp.models import Batch, Product
 from erp.milk import kind
+from erp.resolution import resolve_quantity
 
 DISPLAY_UNITS = ('g','kg','mg','ml','l','item','portion','au_tsp','au_tbsp','au_cup',
                  'oz','lb','tsp','tbsp','cup')
@@ -94,12 +95,15 @@ def display_options(ingredients, matches):
     with SessionLocal() as s:
         for row, match in zip(ingredients, matches):
             product = (s.get(Product, match['product_id'])
-                       if match['relationship'] in ('identity','alias') else None)
+                       if not match.get('needs_review') and match['relationship'] in ('identity','alias','compatible','derived') else None)
             choices = {}
             if row['quantity'] is not None:
                 for unit in DISPLAY_UNITS:
                     try:
-                        choices[unit] = convert(row['quantity'], row['quantity_unit'], unit, product)
+                        if match.get('relationship')=='derived' and unit!='item':
+                            choices[unit] = convert(row['quantity'],row['quantity_unit'],unit,None)
+                        else:
+                            choices[unit] = resolve_quantity(row['quantity'],row['quantity_unit'],unit,product,ingredient=row['ingredient_name'])
                     except ValueError:
                         continue
             result.append(choices)

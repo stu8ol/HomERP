@@ -19,7 +19,17 @@
 .stock-notes p{margin:0;padding:10px 0}
 .stock-notes p+p{border-top:1px solid #dae5dd}
 .assumptions{padding:10px 0;border-top:1px solid #dae5dd;font-size:15px}
-.stock-notes small{color:#405548}
+.stock-notes select{min-width:0;max-width:100%}.stock-notes form,.stock-notes label{grid-template-columns:minmax(0,1fr)}.stock-notes small{color:#405548}
+.stock-notes .decide{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.stock-notes .decide button,.stock-notes .pick button{min-height:42px;font-size:14px;padding:6px 11px}
+.stock-notes .quiet{background:#edf3ef;color:#24543b}
+.stock-notes .pick{margin:4px 0 14px}
+.stock-notes .pick summary{color:#286343;font-weight:600}
+.stock-notes .feedback{padding:9px 0;color:#24543b;font-size:14px}
+.stock-notes .decision{border-bottom:1px solid #dae5dd;padding:4px 0}
+.stock-notes .decision:last-child{border-bottom:none}
+.stock-notes .resolved{padding:10px 0;color:#28533d}
+.stock-notes .decide select{flex:1;min-width:110px}
 </style>{% include '_navigation.html' %}<main><header><h1>Five-day plan</h1></header>
 {% for category,message in get_flashed_messages(with_categories=true) %}<p class="message {{category}}">{{message}}</p>{% endfor %}
 <form><label>Starting on<input type="date" name="start" value="{{days[0]}}" required></label><button>Show five days</button></form>
@@ -38,7 +48,11 @@
 <label id="units">Unit<select name="unit">{% for u in kitchen_units %}<option>{{u}}</option>{% endfor %}</select></label>
 <label>Consecutive days<select name="repeat"></select></label>
 <button name="action" value="save">Save to plan</button><button type="button" onclick="location.reload()">Reset</button></form></section>
- {% if preview %}
+{% if aliases %}<details class="card"><summary>Saved ingredient names · {{aliases|length}}</summary>
+{% for a in aliases %}<form method="post" onsubmit="return confirm('Forget this match for all recipes?')">
+<input type="hidden" name="alias_id" value="{{a.id}}">
+<button name="action" value="forget">Forget {{a.alias}} → {{a.product_name}}</button></form>{% endfor %}</details>{% endif %}
+{% if preview %}
 <section class="card"><h2>Stock through {{days[-1].strftime('%a %d %b')}}</h2>
 {% if preview.soon %}<strong>Use sooner · surplus after planned meals</strong>
 {% for d,label in preview.soon %}<p>{{label}}</p>{% endfor %}{% endif %}
@@ -53,7 +67,7 @@
 <br>{{r.decision|capitalize}} {% if r.missing and r.decision=='buy' %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% endif %}<br>{{r.detail}}</p>{% endfor %}</details>
 <p class="muted">Use-by is a hard limit. Tap a meal light for checks and planning assumptions. Swaps require coverage for both meals.</p></section>
 {% endif %}
-<p>Planning leaves stock unchanged. The shopping list includes every entry in these five days. Rebuilding keeps manual additions and carries over ticks and dates for unchanged plan lines. Sync the phone first.</p>
+<p>Only Enough changes inventory. It adds the displayed shortfall for these five days and queues a packet check. The shopping list includes every entry in these five days. Rebuilding keeps manual additions and carries over ticks and dates for unchanged plan lines. Sync the phone first.</p>
 <form method="post" action="{{url_for('planner.page',start=days[0])}}"><button name="action" value="shopping" {% if not entries %}disabled{% endif %}>Build shopping list · {{entries|length}} entries</button></form>
 {% for d in days %}<section class="card"><h2>{{d.strftime('%A %d %B')}}</h2>
 {% for slot in slots %}
@@ -69,22 +83,72 @@
 {% for e in entries if e.day==d and e.slot==slot %}
 {% set key=('recipe-' ~ e.recipe_id) if e.recipe_id else ('product-' ~ e.product_id) %}
 <div class="line">{{names[key]}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}
-{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount)}}">Cook</a>{% endif %}
+{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount,entry=e.id)}}">Cook</a>{% endif %}
 <form method="post" style="display:inline"><input type="hidden" name="id" value="{{e.id}}">
 <button type="button" onclick="fill('{{d}}','{{slot}}','{{key}}',{{e.amount}},'{{e.unit or ''}}',{{e.id}})">Edit</button>
 <button name="action" value="remove">Remove</button></form></div>{% endfor %}
 <button type="button" onclick="fill('{{d}}','{{slot}}')">+ Add</button></div>
 {% if signal %}
 <div class="stock-notes" id="{{panel}}" hidden>
+{% macro breakdown(r) %}
+{% if r.parts and r.parts|length > 1 %}
+<details class="parts"><summary>{{r.parts|length}} recipe lines{% if r.quantity is not none %} · {{'%.4g'|format(r.quantity)}} {{r.quantity_unit}} total{% endif %}</summary>
+{% for part in r.parts %}<p>{% if part.quantity is not none %}{{'%.4g'|format(part.quantity)}} {{part.quantity_unit}} · {% endif %}{{part.preparation or ''}}<br><small>{{part.detail}}</small></p>{% endfor %}
+</details>{% endif %}
+{% endmacro %}
+{% macro fields(r) %}
+<input type="hidden" name="token" value="{{r.token}}">
+<input type="hidden" name="focus" value="{{panel}}">
+{% endmacro %}
+{% macro restore(r) %}
+{% if r.choice or r.undo_count %}
+<form class="decide" method="post">{{fields(r)}}
+{% if r.choice %}<button class="quiet" name="action" value="restore">{{'Restore' if r.omitted else 'Undo meal choice'}}</button>{% endif %}
+{% if r.undo_count %}
+<input type="hidden" name="batch" value="{{r.undo_count}}">
+<input type="hidden" name="stamp" value="{{preview.jobs[(r.undo_count,'count')].stamp}}">
+<button class="quiet" name="action" value="undo_count">Undo Enough · #{{r.undo_count}}</button>
+{% endif %}</form>{% endif %}
+{% endmacro %}
+{% if request.args.get('focus')==panel %}{% for msg in get_flashed_messages() %}<div class="feedback" role="status">{{msg}} <a href="/tasks">Got a minute?</a></div>{% endfor %}{% endif %}
 {% for r in signal.short + signal.checks %}
+<section class="decision">
 <p><strong>{{r.ingredient_name}} · {% if r.missing and r.decision=='buy' %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% else %}Check{% endif %}</strong>
 {% if r.meal %} · {{r.meal}}{% endif %}
 {% if r.missing and 'excluded' in r.risks %}<br>Stock past its use-by date can’t cover this meal.{% endif %}
-<br><small>{{r.detail}}</small></p>
-{% else %}<p>Stock covers all {{signal.covered}} planned requirement{{'s' if signal.covered != 1}} for this meal.</p>{% endfor %}
+<br><small>{{r.detail}}</small></p>{{breakdown(r)}}
+{% if r.entry %}
+<form class="decide" method="post">{{fields(r)}}
+{% if r.can_ok %}<button name="action" value="ok">OK</button>{% endif %}
+{% if r.can_edit and r.suggestion and r.suggestion.product_id %}
+<input type="hidden" name="product_id" value="{{r.suggestion.product_id}}">
+<button name="action" value="replace">Use {{r.suggestion.product_name}} this time</button>{% endif %}
+{% if r.extra %}<button name="action" value="enough" title="Add just the missing stock for these five days">Enough · +{{'%.5g'|format(r.extra)}} {{r.quantity_unit}} for plan</button>{% endif %}
+{% if r.can_edit %}<button class="quiet" name="action" value="omit">Omit</button>{% endif %}
+</form>
+{% if r.can_edit and products %}<details class="pick"><summary>Choose another for this meal</summary>
+<form method="post" class="decide">{{fields(r)}}
+<select name="product_id" required aria-label="Replacement for {{r.ingredient_name}}"><option value="">Choose product</option>
+{% for p in products %}<option value="{{p.id}}">{{p.name}}</option>{% endfor %}</select>
+<button name="action" value="replace">Use this time</button></form></details>{% endif %}
+{{restore(r)}}{% endif %}
+{% if r.entry and not r.product_id and products %}
+<details><summary>Link another name for this ingredient</summary>
+<form method="post" onsubmit="return confirm('Save as the same ingredient for all recipes?')">
+<input type="hidden" name="ingredient" value="{{r.ingredient_name}}">
+<label>Same food and form only. Leave substitutes separate.
+<select required name="product_id"><option value="">Choose product</option>
+{% for p in products %}<option value="{{p.id}}" {% if r.suggestion and r.suggestion.relationship=='alias' and p.id==r.suggestion.product_id %}selected{% endif %}>{{p.name}}</option>{% endfor %}</select></label>
+<button name="action" value="remember">Remember for all recipes</button></form></details>
+{% endif %}
+</section>
+{% else %}{% if signal.resolved %}<p>No outstanding checks for this meal.</p>{% else %}<p>Stock covers all {{signal.covered}} planned requirement{{'s' if signal.covered != 1}} for this meal.</p>{% endif %}{% endfor %}
+{% if signal.resolved %}<div class="resolved">
+{% for r in signal.resolved %}<p><strong>{{r.ingredient_name}}</strong> · {% if r.omitted %}Omitted{% elif r.replacement %}Using {{r.replacement}} this time{% elif r.provisional %}Enough · packet check pending{% else %}Checked{% endif %}</p>{{restore(r)}}{% endfor %}
+</div>{% endif %}
 {% if signal.assumptions %}
 <details class="assumptions"><summary>Assumptions and advisories · {{signal.assumptions|length}}</summary>
-{% for r in signal.assumptions %}<p><strong>{{r.ingredient_name}}</strong><br><small>{{r.detail}}</small></p>{% endfor %}
+{% for r in signal.assumptions %}<p><strong>{{r.ingredient_name}}</strong><br><small>{{r.detail}}</small></p>{{breakdown(r)}}{{restore(r)}}{% endfor %}
 </details>{% endif %}
 </div>{% endif %}</div>{% endfor %}</section>{% endfor %}
 <script>
@@ -95,6 +159,11 @@ document.querySelectorAll('.signal').forEach(button => {
    button.setAttribute('aria-expanded', String(!panel.hidden));
  });
 });
+const focusId=new URLSearchParams(location.search).get('focus');
+if(focusId){
+ const target=Array.from(document.querySelectorAll('.signal')).find(b=>b.getAttribute('aria-controls')===focusId);
+ if(target){target.click();target.closest('.day').scrollIntoView({block:'start'});}
+}
 const fields=document.getElementById('entry').elements;
 function refresh(){
  const choice=fields.food.selectedOptions[0], product=fields.food.value.startsWith('product-');

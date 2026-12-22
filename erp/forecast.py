@@ -6,19 +6,20 @@ from itertools import combinations
 from math import floor
 
 from sqlalchemy import select
-from erp import history, shopping
+from erp import history, shopping, plan_actions as actions
 from erp.models import Batch, Product
 from erp.expiry import date_fields
 from erp.matching import match_ingredients, normalize
 from erp.milk import candidates
-from erp.plan_rules import acquisition_estimate, compatible_ids, date_checks, planning_conversion
+from erp.plan_rules import acquisition_estimate, date_checks
+from erp.resolution import resolve_quantity
 from erp.inventory import measurement_method_for_unit, measurement_uncertainty_fraction
 
 EPS = 1e-8
 WATER = {'water','tap water','cold water','hot water','boiling water','warm water'}
 
 
-def requirements(entries, products):
+def requirements(entries, products, use_ai=False):
     recipes, raw = {}, []
     for e in entries:
         if e.recipe_id:
@@ -34,10 +35,12 @@ def requirements(entries, products):
             name = products[e.product_id].name
             raw.append(dict(entry=e.id, meal=name, product_id=e.product_id,
                             ingredient_name=name, quantity=e.amount, quantity_unit=e.unit))
-    for r, m in zip(raw, match_ingredients(raw, use_ai=False)):
-        r['pool'] = compatible_ids(r, m, products)
+    for r, m in zip(raw, match_ingredients(raw, use_ai=use_ai)):
+        pid = m['product_id'] if not m['needs_review'] or m['method']=='dairy' else None
+        r['pool'] = tuple(m.get('eligible_ids') or [pid])
         r['product_id'] = r['pool'][0]
-        r['matched'] = m['method'] not in ('explicit','exact','alias','dairy')
+        r['matched'] = m['method'] not in ('explicit','exact','dairy')
+        r['suggestion'] = m if m['needs_review'] and m['product_id'] and not r['product_id'] else None
         r['substitute'] = m['method']=='dairy'
     return raw
 
@@ -79,9 +82,14 @@ def allocate(raw, positions, pools, today, factors):
         unresolved = False
         if not pid:
             notes.append('No confirmed match')
+            if r['suggestion']:
+                suggestion = r['suggestion']
+                notes.append(f"Possible match · {suggestion['product_name']} · {suggestion['reason']}")
         if want is None:
             notes.append('Quantity unspecified · check manually')
         for b in pools.get(r['pool'], ()):
+            if r.get('replacement') and b.product_id!=pid:
+                continue
             if conservative <= EPS and missing <= EPS:
                 break
             ub, bb, est, review = dates_for(b)
@@ -98,10 +106,10 @@ def allocate(raw, positions, pools, today, factors):
                 continue
             if max(low,avail) <= EPS:
                 continue
-            key = (unit,b.id)
+            key = (unit,b.id,r['ingredient_name'])
             if key not in factors:
                 try:
-                    c = planning_conversion(unit,b)
+                    c = resolve_quantity(1,unit,b.quantity_unit,b.product,b,r['ingredient_name'])
                     margin = measurement_uncertainty_fraction(b.product,measurement_method_for_unit(unit))
                     factors[key] = (c['quantity'], c['relative_uncertainty'] + margin, c['basis'] if c['estimated'] else None)
                 except (ValueError, TypeError, KeyError):
@@ -143,6 +151,32 @@ def allocate(raw, positions, pools, today, factors):
     return results, left
 
 
+def display_rows(rows):
+    """Combine only the view. Keep independent allocations for each recipe component."""
+    grouped = {}
+    for row in rows:
+        suggestion = row.get('suggestion') or {}
+        key = (row['entry'],normalize(row['ingredient_name']),row['quantity_unit'],
+               row['pool'],row['quantity'] is None,suggestion.get('product_id'),
+               suggestion.get('relationship'))
+        if key not in grouped:
+            grouped[key] = dict(row,parts=[row])
+            continue
+        total = grouped[key]
+        total['parts'].append(row)
+        if row.get('provisional'):
+            total['provisional']=True
+        if row['quantity'] is not None:
+            total['quantity'] += row['quantity']
+        total['missing'] += row['missing']
+        total['risks'] = total['risks'] | row['risks']
+        total['advice'] = total['advice'] + row['advice']
+        decisions = {total['decision'],row['decision']}
+        total['decision'] = next(d for d in ('buy','check','review','enough') if d in decisions)
+        total['detail'] = ' • '.join(dict.fromkeys(p['detail'] for p in total['parts']))
+    return grouped.values()
+
+
 def meal_signals(entries, rows):
     """Summarise the existing allocation once per occupied day and slot."""
     grouped = defaultdict(list)
@@ -151,14 +185,16 @@ def meal_signals(entries, rows):
     meals = {}
     for entry in entries:
         key = entry.day, entry.slot
-        meal = meals.setdefault(key, dict(short=[], checks=[], covered=0, assumptions=[]))
+        meal = meals.setdefault(key, dict(short=[], checks=[], covered=0, assumptions=[], resolved=[]))
         if not grouped[entry.id]:
             meal['checks'].append(dict(ingredient_name='No stock requirements to assess',
                                        detail='Check this recipe manually.'))
-        for row in grouped[entry.id]:
+        for row in display_rows(grouped[entry.id]):
             if row['decision'] == 'enough':
                 meal['covered'] += 1
-                if row['advice']:
+                if row.get('omitted') or row.get('replacement') or any(x.get('acknowledged') for x in row['parts']):
+                    meal['resolved'].append(row)
+                elif row['advice'] or len(row['parts'])>1:
                     meal['assumptions'].append(row)
             elif row['decision'] == 'buy':
                 meal['short'].append(row)
@@ -169,17 +205,18 @@ def meal_signals(entries, rows):
     return meals
 
 
-def simulate(s, entries, days, slots, swaps=True):
+def simulate(s, entries, days, slots, swaps=True, use_ai=False):
     today = date.today()
     products = {p.id:p for p in s.scalars(select(Product))}
     batches = list(s.scalars(select(Batch).where((Batch.quantity>0) | Batch.quantity.is_(None))))
-    raw = requirements(entries,products)
+    raw = requirements(entries,products,use_ai)
+    actions.apply_choices(raw,actions.read_choices(s,entries),products)
     pools = {}
     for ids in {r['pool'] for r in raw if r['product_id']}:
         pool = (candidates(products[ids[0]], batches) if len(ids) == 1 else
                 [b for b in batches if b.product_id in ids])
         pools[ids] = sorted(pool, key=lambda b:
-            (b.product_id!=ids[0] if len(ids)==1 else False, deadline(b), not b.is_opened,b.id))
+            (b.product_id!=ids[0], deadline(b), not b.is_opened,b.id))
     pos = {e.id:(e.day,slots.index(e.slot),e.slot,e.id) for e in entries}
     factors = {}
     results, left = allocate(raw,pos,pools,today,factors)
@@ -218,7 +255,12 @@ def simulate(s, entries, days, slots, swaps=True):
                 stamp = sha256(repr((pos,raw,slot,a,b,[(x['detail'],x['missing']) for x in trial.values()])).encode()).hexdigest()
                 proposals.append(dict(slot=slot,a=a,b=b,reason=', '.join(gain),stamp=stamp,
                                       ids=[e.id for d in (a,b) for e in grouped[slot,d]]))
-    return dict(signals=meal_signals(entries, results.values()),
+    batch_map={b.id:b for b in batches}
+    jobs=actions.followups(s)
+    actions.annotate(results.values(),batch_map,jobs)
+    signals=meal_signals(entries,results.values())
+    controls=actions.controls(signals,list(results.values()),batch_map,products,jobs,entries)
+    return dict(signals=signals,actions=controls,jobs=jobs,
                 rows=list(results.values()),soon=sorted(soon),swaps=proposals,
                 products=products,pools=pools,today=today)
 
@@ -257,7 +299,7 @@ def publish(s, forecast):
     schedule = purchase_dates(forecast['rows'],forecast['products'],today)
     lines = {}
     for r in forecast['rows']:
-        pid, name, unit = r['product_id'], r['ingredient_name'], r['quantity_unit']
+        pid, name, unit = r['product_id'], r.get('replacement') or r['ingredient_name'], r['quantity_unit']
         p = forecast['products'].get(pid)
         prediction = history.snapshot(p,forecast['pools'].get(r['pool'],[]))
         prediction['assumptions'] = r['advice']

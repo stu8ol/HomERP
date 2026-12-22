@@ -12,6 +12,7 @@ from erp.database import Base, SessionLocal
 from erp.models import Product, Batch
 from erp.recipes import get_recipe
 from erp.matching import match_ingredients
+from erp.resolution import resolve_quantity, canonical
 from erp.conversions import convert
 from erp.inventory import (
     _create_product, _add_batch, measurement_method_for_unit,
@@ -105,12 +106,16 @@ def generate(plans, extras=()):
         groups=[]
         for i,m in zip(ingredients,matches):
             name=i['ingredient_name']; qty=i['quantity']; unit=i['quantity_unit']
-            pid=m['product_id'] if m.get('relationship') in ('identity','alias') else None
+            pid=m['product_id'] if not m.get('needs_review',False) and m.get('relationship') in ('identity','alias','compatible','derived') else None
             alternative=m['product_id'] if not pid else None
             if not pid and m.get('method')=='dairy':
                 pid,alternative=alternative,None
             p=products.get(pid)
+            eligible = m.get('eligible_ids') or [pid]
             for g in groups:
+                if g['eligible'] != eligible: continue
+                if m.get('relationship')=='derived' or g.get('derived'):
+                    if canonical(name)!=canonical(g['name']): continue
                 if (pid or normalize(name))!=(g['pid'] or normalize(g['name'])): continue
                 if qty is None or g['qty'] is None:
                     if qty is None and g['qty'] is None: break
@@ -118,14 +123,14 @@ def generate(plans, extras=()):
                 try: n=convert(qty,unit,g['unit'],p)['quantity'] if p else float(Q(qty,unit).to(g['unit']).magnitude)
                 except Exception: continue
                 g['qty']+=n; break
-            else: groups.append(dict(name=name,pid=pid,qty=qty,unit=unit,alternative=alternative))
+            else: groups.append(dict(name=name,pid=pid,qty=qty,unit=unit,alternative=alternative,eligible=eligible,derived=m.get('relationship')=='derived'))
         remaining={}; remaining_uncertainty={}; items=[]; contexts=[]
         checks = []
         for g in groups:
             name,pid,qty,unit,alt=(g[k] for k in ('name','pid','qty','unit','alternative'))
             required=qty; notes=[]; missing_conversion=False
             pool = (candidates(products[pid], (b for group in batches.values() for b in group))
-                    if pid and kind(products[pid].name) else batches.get(pid, []))
+                    if pid and kind(products[pid].name) else [b for i in g['eligible'] for b in batches.get(i,[])])
             prediction = history.snapshot(products.get(pid), pool)
             prediction['allocations'] = []
             observation = history.record(s, assessment,
@@ -145,7 +150,7 @@ def generate(plans, extras=()):
                         stock_uncertainty=remaining_uncertainty.setdefault(
                             b.id,b.quantity_uncertainty if b.quantity_uncertainty is not None else 0.0)
                         if avail<=0: continue
-                        try: conversion=convert(required,unit,b.quantity_unit,b.product,b)
+                        try: conversion=resolve_quantity(required,unit,b.quantity_unit,b.product,b,name)
                         except Exception: missing_conversion=True; continue
                         need=conversion['quantity']
                         if need<=0: continue
@@ -161,7 +166,7 @@ def generate(plans, extras=()):
                             measurement_fraction=measurement_fraction))
                         if take <= 0:
                             continue
-                        if b.product_id != pid or (kind(name) and kind(name) != kind(p.name)):
+                        if b.product_id not in g['eligible'] or (kind(name) and kind(name) != kind(p.name)):
                             substitutes.add(b.product.name)
                         transaction_u=transaction_uncertainty(take,b.product,method,conversion.get('relative_uncertainty',0.0))
                         remaining[b.id]-=take

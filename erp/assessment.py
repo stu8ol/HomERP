@@ -4,7 +4,8 @@ from datetime import date
 
 from erp.database import SessionLocal
 from erp.models import Batch
-from erp.conversions import convert
+from erp.resolution import resolve_quantity
+from erp.plan_actions import stamp
 from erp.inventory import measurement_method_for_unit, transaction_uncertainty
 from erp.expiry import date_fields, assess_expiry, usable_for_normal_allocation
 
@@ -40,10 +41,13 @@ def assess(rows, token=None, recipe_id=None):
                     product = s.get(Product, pid)
                     if not product:
                         raise ValueError('Unknown product')
+                    eligible = row.get('eligible_ids') if row.get('allow_split',True) else None
+                    if not eligible or eligible[0]!=pid:
+                        eligible = [pid]
                     if kind(product.name) and row.get('allow_split', True):
                         batches = candidates(product, s.query(Batch).all())
                     else:
-                        batches = s.query(Batch).filter_by(product_id=pid).all()
+                        batches = s.query(Batch).filter(Batch.product_id.in_(eligible)).all()
                     batches.sort(key=lambda b: (
                         b.storage_location == 'freezer',
                         b.product_id != pid, not b.is_opened if kind(product.name) else False,
@@ -66,7 +70,7 @@ def assess(rows, token=None, recipe_id=None):
                             issues.append('Past use-by date: stock not allocated')
                             continue
                         try:
-                            c = convert(left, row['unit'], b.quantity_unit, b.product, b)
+                            c = resolve_quantity(left, row['unit'], b.quantity_unit, b.product, b, row.get('name') or row.get('ingredient_name'))
                         except ValueError:
                             continue
                         conversions[b.id] = c
@@ -87,7 +91,7 @@ def assess(rows, token=None, recipe_id=None):
                         if take > 0 and conservative_available + 1e-8 < take + take_uncertainty:
                             low_confidence = True
 
-                        if b.product_id != pid:
+                        if b.product_id not in eligible:
                             issues.append('Confirm use of ' + b.product.name)
                         allocations.append(dict(product_name=b.product.name,
                             batch_id=b.id, quantity=take, expected=b.quantity,
@@ -102,7 +106,11 @@ def assess(rows, token=None, recipe_id=None):
                             issues.append('Frozen stock: check thawing')
                         status, message = assess_expiry(b)
                         if status in {'past_best_before', 'past_estimate', 'review_due', 'approaching'}:
-                            issues.append(message)
+                            if (status in {'past_best_before','review_due'} and
+                                (row.get('checked_batches') or {}).get(str(b.id))==stamp(b)):
+                                allocations[-1]['plan_check']=message
+                            else:
+                                issues.append(message)
                     if left > 1e-8:
                         issues.append(f'{left:.4g} {row["unit"]} not allocated (stock or conversion missing)')
                     elif low_confidence:

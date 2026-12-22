@@ -5,8 +5,9 @@
 <small>{{label}} · ~{{seconds}} sec</small><h3>{{b.product.name}}</h3>
 <a href="/inventory?expanded={{b.product_id}}#batch-{{b.id}}">{{b.storage_location or 'Stock'}} · {{b.brand or ''}} #{{b.id}}</a>
 <form method="post"><input type="hidden" name="batch" value="{{b.id}}"><input type="hidden" name="stamp" value="{{b.form_stamp}}">
-{% if priority==0 %}<input type="hidden" name="field" value="quantity"><label>Actual total remaining ({{b.quantity_unit}})<input type="number" name="value" step="any" min="0" required></label>
-{% else %}<select aria-label="Date type" name="field" required><option value="">Choose date type</option><option value="use_by_date">Use-by</option><option value="best_before_date">Best before</option><option value="review_date">Check again on</option></select>
+{% if priority<0 %}<p class="muted">{% if priority==-2 %}Provisional balance · {{'%g'|format(b.quantity or 0)}} {{b.quantity_unit}}. Enter 0 if finished.{% else %}{% if b.best_before_date %}Best before {{b.best_before_date.strftime('%d %b %Y')}} · {% endif %}The planner acknowledgement left the dates unchanged.{% endif %}</p>{% endif %}
+{% if priority in (0,-2) %}<input type="hidden" name="field" value="quantity"><label>Actual total remaining ({{b.quantity_unit}})<input type="number" name="value" step="any" min="0" required></label>
+{% else %}<select aria-label="Date type" name="field" required><option value="">Choose date type</option><option value="use_by_date">Use-by</option><option value="best_before_date">Best before</option><option value="review_date" {% if priority==-1 %}selected{% endif %}>Check again on</option></select>
 <input type="date" aria-label="Date" name="value" required>{% endif %}
 <div class="row"><button>Save</button><button type="button" class="soft" onclick="this.closest('section').hidden=true">Skip</button></div></form></section>
 {% else %}<section class="card">No quick checks suggested right now.</section>{% endfor %}

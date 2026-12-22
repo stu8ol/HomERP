@@ -1,4 +1,4 @@
-"""Local five-day planning defaults. No changes to product or batch data."""
+"""Shared local food defaults and five-day date checks. No changes to product or batch data."""
 from datetime import date, timedelta
 from math import floor, isfinite
 from types import SimpleNamespace
@@ -32,31 +32,12 @@ def key(name):
     return NAMES.get(name, name)
 
 
-def compatible_ids(row, match, products):
-    """Pinned varieties stay specific. Generic links may draw from their varieties."""
-    pid = match['product_id'] if match['relationship'] in ('identity','alias') or match['method']=='dairy' else None
-    wanted = key(row['ingredient_name'])
-    if match['method'] == 'explicit' and (
-            wanted not in VARIETIES or key(products[pid].name) != wanted):
-        return (pid,)
-    if match['method'] in ('alias','dairy'):
-        return (pid,)
-    allowed = {v+' '+wanted for v in VARIETIES.get(wanted, ())}
-    if wanted == 'salt' and pid is None:
-        allowed.add('table salt')
-    if wanted in NAMES.values():
-        allowed.add(wanted)
-    ids = [i for i,p in products.items() if key(p.name) in allowed]
-    ids.sort(key=lambda i:(i != pid, key(products[i].name) != wanted, i))
-    return tuple(ids) or (pid,)
-
-
 # Approximate g/item and g/ml with deliberately broad relative margins.
-MASS = {'potato':(180,.4), 'tomato':(130,.45), 'cherry tomato':(16,.5),
+MASS = {'lettuce':(500,.45), 'iceberg lettuce':(500,.4), 'lettuce iceberg':(500,.4), 'garlic clove':(4,.45), 'garlic cloves':(4,.45), 'cloves garlic':(4,.45),'potato':(180,.4), 'tomato':(130,.45), 'cherry tomato':(16,.5),
         'grape tomato':(12,.5), 'onion':(150,.45), 'capsicum':(160,.45),
         'fresh coriander':(30,.5), 'fresh parsley':(30,.5), 'carrot':(80,.45),
         'carrots':(80,.45)}
-DENSITY = {'green beans':(.44,.3), 'green lentils':(.78,.25), 'lentils green':(.78,.25)}
+DENSITY = {'iceberg lettuce':(.28,.45), 'lettuce iceberg':(.28,.45), 'lettuce':(.28,.5), 'brown sugar':(.75,.2), 'sugar brown':(.75,.2), 'fish sauce':(1.2,.12), 'sauce fish':(1.2,.12), 'rice wine vinegar':(1,.05), 'rice vinegar':(1,.05), 'caster sugar':(.85,.15), 'sugar caster':(.85,.15), 'castor sugar':(.85,.15), 'canola oil':(.92,.05), 'oil canola':(.92,.05), 'bean sprouts':(.4,.4),'green beans':(.44,.3), 'green lentils':(.78,.25), 'lentils green':(.78,.25)}
 
 
 def family(name):
@@ -71,7 +52,8 @@ def planning_conversion(source, batch):
     try:
         return convert(1, source, batch.quantity_unit, product, batch)
     except ValueError:
-        name = key(product.name)
+        from erp.resolution import canonical
+        name = canonical(product.name)
         props = SimpleNamespace(name=product.name, **{
             k:getattr(product,k) for k in ('unit_mass_g','unit_mass_uncertainty_g',
                                            'density_g_ml','density_uncertainty_g_ml')})
@@ -95,7 +77,7 @@ SALT = {'salt','salt table','table salt','sea salt','salt sea','kosher salt'}
 SPICES = {'black pepper','pepper black','ground black pepper','pepper black ground',
           'black pepper ground','cumin','cumin powder','ground cumin','cumin ground',
           'powder cumin','paprika','turmeric','cinnamon','coriander ground','ground coriander'}
-PANTRY = SALT | SPICES | {'stock cube','chicken stock cube','chicken stock cubes',
+PANTRY = SALT | SPICES | {'fish sauce','soy sauce','rice wine vinegar','white sugar','brown sugar','caster sugar','rice vermicelli','vegetable oil','canola oil','stock cube','chicken stock cube','chicken stock cubes',
     'stock cube chicken','beef stock cube','vegetable stock cube','green lentils',
     'lentils green','dry lentils','dried lentils','dried pasta','spaghetti','rigatoni','rice','oats'}
 
@@ -108,13 +90,14 @@ def acquisition_estimate(b):
 
 def date_checks(b, when, dates, risks, advice):
     ub, bb, est, review = dates
-    name = key(b.product.name)
+    from erp.resolution import canonical
+    name = canonical(b.product.name)
     sensitive = kind(name) or bool(set(name.split()) & {
         'chicken','poultry','beef','fish','pork','salmon','lamb','turkey','mince','prawns'})
     if sensitive and name not in PANTRY and not ub:
         risks.add('missing use-by' if bb or est else 'unknown date · missing use-by')
     elif not (ub or bb or est):
-        if name in PANTRY or name in NAMES.values() or name == 'green beans':
+        if name in PANTRY or name in {'lime','lemon','garlic clove'} or name in NAMES.values() or name == 'green beans':
             if name not in SALT:
                 advice.append(f'#{b.id} · no date recorded')
         else:

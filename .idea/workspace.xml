@@ -4,17 +4,28 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="have list of out of date things and advice to use things sooner">
-      <change afterPath="$PROJECT_DIR$/erp/plan_rules.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_intelligent_plan.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_split_shopping.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Fixed shopping list check list double up issue">
+      <change afterPath="$PROJECT_DIR$/erp/plan_actions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/erp/resolution.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_plan_actions.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_resolution.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/assessment.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/assessment.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/conversions.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/conversions.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/forecast.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/forecast.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/home.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/home.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/matching.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/matching.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/plan_rules.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/plan_rules.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/planner.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/planner.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/shopping.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/shopping.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/cook.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/cook.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/home.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/home.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/templates/plan.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/plan.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/shopping.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/shopping.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/tests/test_trial.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_trial.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/recipe_detail.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/recipe_detail.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/tasks.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/tasks.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/tests/test_split_shopping.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_split_shopping.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -43,27 +54,27 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python tests.Python tests in test_inventory_manual.py.executor&quot;: &quot;Run&quot;,
-    &quot;Python.inventory_manual.executor&quot;: &quot;Run&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;Python.seed_inventory.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/stuar/PycharmProjects/HomERP/erp&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;terminal&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python tests.Python tests in test_inventory_manual.py.executor": "Run",
+    "Python.inventory_manual.executor": "Run",
+    "Python.main.executor": "Run",
+    "Python.seed_inventory.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "master",
+    "last_opened_file_path": "C:/Users/stuar/PycharmProjects/HomERP/tests",
+    "settings.editor.selected.configurable": "terminal"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
@@ -245,7 +256,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797885725976</updated>
     </task>
-    <option name="localTasksCounter" value="21" />
+    <task id="LOCAL-00021" summary="Fixed shopping list check list double up issue">
+      <option name="closed" value="true" />
+      <created>1797913847139</created>
+      <option name="number" value="00021" />
+      <option name="presentableId" value="LOCAL-00021" />
+      <option name="project" value="LOCAL" />
+      <updated>1797913847139</updated>
+    </task>
+    <option name="localTasksCounter" value="22" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -269,6 +288,7 @@
     <MESSAGE value="Major update - changed homescreen, included quick consumption, added expiry dashboard, added reciped importer" />
     <MESSAGE value="About to implement date aware planning" />
     <MESSAGE value="have list of out of date things and advice to use things sooner" />
-    <option name="LAST_COMMIT_MESSAGE" value="have list of out of date things and advice to use things sooner" />
+    <MESSAGE value="Fixed shopping list check list double up issue" />
+    <option name="LAST_COMMIT_MESSAGE" value="Fixed shopping list check list double up issue" />
   </component>
 </project>

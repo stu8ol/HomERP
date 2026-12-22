@@ -11,7 +11,7 @@ def split(factory):
         s.add_all([Product(id=3,name='Brown sugar',density_g_ml=.75),
                    Product(id=4,name='Carrots'), Product(id=5,name='Fish sauce')])
         s.flush()
-        s.add_all([Batch(id=147,product_id=3,quantity=250,quantity_unit='g'),
+        s.add_all([Batch(id=147,product_id=3,quantity=250,quantity_unit='g',review_date=today),
                    Batch(id=95,product_id=4,quantity=5,quantity_unit='item',
                          best_before_date=today-timedelta(days=17))])
     rid=recipes.create_recipe(dict(name='Vietnamese Noodles with Lemongrass Chicken',

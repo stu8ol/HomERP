@@ -263,7 +263,7 @@ def recipe_detail(recipe_id):
     with SessionLocal.begin() as db:
         history.event(db, 'recipe_opened', recipe_id=recipe_id)
     rows = recipe['ingredients']
-    matches = match_ingredients(rows, use_ai=False)
+    matches = match_ingredients(rows)
     return render_template('recipe_detail.html', recipe=recipe, recipe_id=recipe_id,
                            choices=display_options(rows, matches), matches=matches)
 
@@ -293,8 +293,37 @@ def edit_recipe(recipe_id):
 @app.get('/recipes/<int:recipe_id>/cook')
 def cook_page(recipe_id):
     recipe=get_recipe(recipe_id)
+    planned_scale=None
+    if 'entry' in request.args:
+        from flask import abort
+        from erp.planner import Entry
+        from erp.plan_actions import read_choices, identity
+        with SessionLocal() as db:
+            e=db.get(Entry,request.args.get('entry',type=int))
+            if not e or e.recipe_id!=recipe_id:
+                abort(404)
+            planned_scale=e.amount
+            choices=read_choices(db,[e])
+            rows=[]
+            for row in recipe['ingredients']:
+                choice=choices.get((e.id,identity(row)),{})
+                if choice.get('omit'):
+                    continue
+                if choice.get('checked_day')==str(e.day) and choice.get('checked_amount')==(
+                        row['quantity']*e.amount if row['quantity'] is not None else None):
+                    row['plan_checked']=True
+                    row['checked_batches']=choice.get('checked_batches',{})
+                if choice.get('product'):
+                    row['product_id']=choice['product']
+                    row['planned_product']=True
+                rows.append(row)
+            recipe['ingredients']=rows
     # Match first so enrichment is focused on products relevant to this recipe.
     matches = match_ingredients(recipe['ingredients'])
+    for row,m in zip(recipe['ingredients'],matches):
+        if row.get('planned_product'):
+            m['eligible_ids']=[row['product_id']]
+            m.update(product_id=row['product_id'],needs_review=False)
     product_ids = sorted({m['product_id'] for m in matches if m.get('product_id') is not None})
     enrichment_summary = {'updated': 0, 'reviewed': 0, 'error': None}
     try:
@@ -307,13 +336,12 @@ def cook_page(recipe_id):
     except Exception:
         logger.exception('Recipe enrichment failed: recipe_id=%s', recipe_id)
         enrichment_summary['error'] = 'Enrichment failed; continuing with saved product information.'
-    # Refresh product matching and conversion data after enrichment.
-    matches = match_ingredients(recipe['ingredients'])
+    # Product relationships were already resolved above.
     context = history.uid()
     with SessionLocal.begin() as db:
         history.event(db, 'cook_opened', context, recipe_id=recipe_id, matches=matches)
     return render_template('cook.html',recipe=recipe,recipe_id=recipe_id,products=catalogue(),
-        matches=matches,token=context,saved_recipes=list_recipes(),
+        matches=matches,planned_scale=planned_scale,token=context,saved_recipes=list_recipes(),
         enrichment_summary=enrichment_summary)
 
 @app.get('/cook/recipe/<int:recipe_id>')
@@ -372,6 +400,7 @@ def cook_interpret():
 from erp import shopping, history
 from erp.planner import planner
 from erp.conversions import DISPLAY_UNITS, display_options, convert
+from erp.resolution import resolve_quantity, canonical, YIELD
 from erp.milk import kind
 app.register_blueprint(planner)
 app.jinja_env.globals.update(kitchen_units=DISPLAY_UNITS, milk_kind=kind)
@@ -406,7 +435,10 @@ def translate():
     try:
         with SessionLocal() as db:
             product = db.get(Product, d['product_id']) if d.get('product_id') else None
-            return jsonify(convert(d['quantity'], d['unit'], d['target'], product))
+            ingredient = d.get('ingredient') or ''
+            if product and canonical(ingredient) in YIELD and canonical(product.name)==YIELD[canonical(ingredient)][0] and d['target']!='item':
+                return jsonify(convert(d['quantity'], d['unit'], d['target'], None))
+            return jsonify(resolve_quantity(d['quantity'], d['unit'], d['target'], product, ingredient=ingredient))
     except (KeyError, TypeError, ValueError) as exc:
         return jsonify(error=str(exc)), 400
     except Exception:

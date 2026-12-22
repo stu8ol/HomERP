@@ -10,7 +10,7 @@ from erp.inventory import change_stock_in_session
 from erp.expiry import date_fields, usable_for_normal_allocation
 from erp.planner import Entry, SLOTS
 from erp.conversions import DISPLAY_UNITS, convert
-from erp import shopping
+from erp import shopping, plan_actions
 
 home = Blueprint('home', __name__)
 
@@ -225,11 +225,23 @@ def tasks():
     with SessionLocal() as s:
         suggestions=[]
         today=date.today()
-        for b in stock(s):
+        jobs=plan_actions.followups(s)
+        active=stock(s)
+        ids={b.id for b in active}
+        for bid,kind in jobs:
+            if kind=='count' and bid not in ids:
+                zero=s.get(Batch,bid)
+                zero.form_stamp=current_stamp(s,zero)
+                active.append(zero)
+        for b in active:
             use,best,est,review=date_fields(b)
             if use and use<today:
                 continue
-            if b.quantity is None or ((b.quantity_uncertainty or 0) >= .2*b.quantity
+            if (b.id,'count') in jobs:
+                suggestions.append((-2,b,'Plan · check the packet and count what remains',30))
+            elif (b.id,'review') in jobs:
+                suggestions.append((-1,b,'Plan · review this batch and set the next check',30))
+            elif b.quantity is None or ((b.quantity_uncertainty or 0) >= .2*b.quantity
                                       and b.quantity_source!='stocktake'):
                 suggestions.append((0,b,'Count remaining stock',30))
             elif not (use or best) and (not review or review<=today):

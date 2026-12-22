@@ -21,7 +21,7 @@
 <div class="row"><a href="/inventory">View inventory</a><a href="/inventory/manage">Manage units</a></div></section>
 <section class="card"><div class="row"><h2 style="margin:0">Today</h2><a href="/plan">Five-day plan</a></div>
 {% if meals|length>3 %}<details><summary>Show {{meals|length}} entries</summary>{% endif %}
-{% for e,name in meals %}<article class="row"><div><small>{{e.slot}}</small>{{name}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}</div>{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount)}}">Cook</a>{% endif %}</article>
+{% for e,name in meals %}<article class="row"><div><small>{{e.slot}}</small>{{name}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}</div>{% if e.recipe_id %}<a href="{{url_for('cook_page',recipe_id=e.recipe_id,scale=e.amount,entry=e.id)}}">Cook</a>{% endif %}</article>
 {% else %}<p class="muted">No meals planned for today.</p>{% endfor %}{% if meals|length>3 %}</details>{% endif %}</section>
 <section class="card"><div class="row"><h2 style="margin:0">Expiry overview</h2><a href="/tasks">Got a minute?</a></div>
 {% for key,rows in groups.items() %}

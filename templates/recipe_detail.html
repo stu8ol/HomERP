@@ -9,7 +9,7 @@
 <option value="">{{ '%g'|format(i.quantity) }} {{i.quantity_unit}} · original</option>
 {% for u,c in opts.items() %}<option value="{{u}}">{{'≈ ' if c.estimated}}{{'%.5g'|format(c.quantity)}} {{u}}</option>{% endfor %}
 </select><small></small>{% else %} · To taste{% endif %}
-<p class="muted">{{match.product_name if match.relationship in ['identity','alias'] else 'No confirmed product'}}{% if opts and ('g' not in opts or 'ml' not in opts or 'item' not in opts) %} · <a href="/inventory/manage">Check density or item weight</a>{% endif %}</p>
+<p class="muted">{{match.product_name if not match.needs_review else ('Suggested · ' ~ match.product_name if match.product_name else 'No confirmed product')}}{% if opts and ('g' not in opts or 'ml' not in opts or 'item' not in opts) %} · <a href="/inventory/manage">Check density or item weight</a>{% endif %}</p>
 </article>{% endfor %}</section>
 <script>
 const amounts=document.querySelectorAll('.amount');
