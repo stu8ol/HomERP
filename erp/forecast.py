@@ -11,7 +11,7 @@ from erp.models import Batch, Product
 from erp.expiry import date_fields
 from erp.matching import match_ingredients, normalize
 from erp.milk import candidates
-from erp.conversions import convert
+from erp.plan_rules import acquisition_estimate, compatible_ids, date_checks, planning_conversion
 from erp.inventory import measurement_method_for_unit, measurement_uncertainty_fraction
 
 EPS = 1e-8
@@ -35,13 +35,17 @@ def requirements(entries, products):
             raw.append(dict(entry=e.id, meal=name, product_id=e.product_id,
                             ingredient_name=name, quantity=e.amount, quantity_unit=e.unit))
     for r, m in zip(raw, match_ingredients(raw, use_ai=False)):
-        r['product_id'] = m['product_id'] if m['relationship'] in ('identity','alias') or m['method']=='dairy' else None
+        r['pool'] = compatible_ids(r, m, products)
+        r['product_id'] = r['pool'][0]
+        r['matched'] = m['method'] not in ('explicit','exact','alias','dairy')
         r['substitute'] = m['method']=='dairy'
     return raw
 
 
 def dates_for(b):
     use, best, estimate, review = date_fields(b)
+    if not (use or best or estimate):
+        estimate = acquisition_estimate(b)
     opened_life = b.product.opened_shelf_life_days
     if b.is_opened and b.opened_on and opened_life is not None and 0 <= opened_life < (date.max-b.opened_on).days:
         opened = b.opened_on + timedelta(days=floor(opened_life))
@@ -71,12 +75,13 @@ def allocate(raw, positions, pools, today, factors):
         when = max(day, today)
         pid, unit, want = r['product_id'], r['quantity_unit'], r['quantity']
         missing = conservative = want or 0
-        notes, takes, risks = [], [], set()
+        notes, takes, risks, advice = [], [], set(), []
+        unresolved = False
         if not pid:
             notes.append('No confirmed match')
         if want is None:
             notes.append('Quantity unspecified · check manually')
-        for b in pools.get(pid, ()):
+        for b in pools.get(r['pool'], ()):
             if conservative <= EPS and missing <= EPS:
                 break
             ub, bb, est, review = dates_for(b)
@@ -88,6 +93,7 @@ def allocate(raw, positions, pools, today, factors):
                     risks.add('excluded')
                 continue
             if b.quantity is None:
+                unresolved = True
                 notes.append('Unknown quantity ' + describe(b))
                 continue
             if max(low,avail) <= EPS:
@@ -95,15 +101,16 @@ def allocate(raw, positions, pools, today, factors):
             key = (unit,b.id)
             if key not in factors:
                 try:
-                    c = convert(1,unit,b.quantity_unit,b.product,b)
+                    c = planning_conversion(unit,b)
                     margin = measurement_uncertainty_fraction(b.product,measurement_method_for_unit(unit))
-                    factors[key] = (c['quantity'], c['relative_uncertainty'] + margin)
+                    factors[key] = (c['quantity'], c['relative_uncertainty'] + margin, c['basis'] if c['estimated'] else None)
                 except (ValueError, TypeError, KeyError):
                     factors[key] = None
             if not factors[key]:
+                unresolved = True
                 notes.append('Missing conversion ' + describe(b))
                 continue
-            factor, margin = factors[key]
+            factor, margin, basis = factors[key]
             low_take = min(low,conservative*factor*(1+margin))
             lower[b.id] -= low_take
             conservative = max(0,conservative-low_take/(factor*(1+margin)))
@@ -114,26 +121,52 @@ def allocate(raw, positions, pools, today, factors):
             missing = max(0,missing-take/factor)
             takes.append(dict(batch_id=b.id,take=take,unit=b.quantity_unit))
             notes.append(f'{take:.4g} {b.quantity_unit} from {describe(b)}')
-            if not (ub or bb or est):
-                risks.add('unknown date')
-            if bb and bb < when:
-                risks.add('past best-before')
-            if est and est < when:
-                risks.add('past estimate')
-            if review and review <= when:
-                risks.add('review due')
-            if r['substitute'] or b.product_id != pid:
+            if basis:
+                advice.append(f'#{b.id} · {basis} · 1 {unit} ≈ {factor:.4g} {b.quantity_unit}')
+            if r['matched'] or b.product_id != pid and b.product_id in r['pool']:
+                advice.append(f"Matched {r['ingredient_name']} to {b.product.name}")
+            date_checks(b, when, (ub, bb, est, review), risks, advice)
+            if r['substitute'] or b.product_id not in r['pool']:
                 risks.add('confirm dairy substitution')
+        if unresolved and missing > EPS:
+            risks.add('verify available quantity')
         if conservative > missing + EPS:
             risks.add('quantity uncertain')
         checks = risks - {'excluded'}
         if checks:
             notes.append('Check ' + ', '.join(sorted(checks)))
-        decision = ('review' if want is None else 'buy' if missing > EPS else
+        decision = ('review' if want is None else
+                    'check' if unresolved and missing > EPS else 'buy' if missing > EPS else
                     'check' if checks else 'enough')
         results[n] = dict(r,day=day,slot=slot,decision=decision,missing=missing,
-                          risks=risks,takes=takes,detail=' • '.join(notes))
+                          risks=risks,takes=takes,advice=advice,detail=' • '.join(notes + advice))
     return results, left
+
+
+def meal_signals(entries, rows):
+    """Summarise the existing allocation once per occupied day and slot."""
+    grouped = defaultdict(list)
+    for r in rows:
+        grouped[r['entry']].append(r)
+    meals = {}
+    for entry in entries:
+        key = entry.day, entry.slot
+        meal = meals.setdefault(key, dict(short=[], checks=[], covered=0, assumptions=[]))
+        if not grouped[entry.id]:
+            meal['checks'].append(dict(ingredient_name='No stock requirements to assess',
+                                       detail='Check this recipe manually.'))
+        for row in grouped[entry.id]:
+            if row['decision'] == 'enough':
+                meal['covered'] += 1
+                if row['advice']:
+                    meal['assumptions'].append(row)
+            elif row['decision'] == 'buy':
+                meal['short'].append(row)
+            else:
+                meal['checks'].append(row)
+    for meal in meals.values():
+        meal['status'] = 'short' if meal['short'] else 'check' if meal['checks'] else 'covered'
+    return meals
 
 
 def simulate(s, entries, days, slots, swaps=True):
@@ -142,9 +175,11 @@ def simulate(s, entries, days, slots, swaps=True):
     batches = list(s.scalars(select(Batch).where((Batch.quantity>0) | Batch.quantity.is_(None))))
     raw = requirements(entries,products)
     pools = {}
-    for pid in {r['product_id'] for r in raw if r['product_id']}:
-        pools[pid] = sorted(candidates(products[pid],batches), key=lambda b:
-            (b.product_id!=pid, deadline(b), not b.is_opened,b.id))
+    for ids in {r['pool'] for r in raw if r['product_id']}:
+        pool = (candidates(products[ids[0]], batches) if len(ids) == 1 else
+                [b for b in batches if b.product_id in ids])
+        pools[ids] = sorted(pool, key=lambda b:
+            (b.product_id!=ids[0] if len(ids)==1 else False, deadline(b), not b.is_opened,b.id))
     pos = {e.id:(e.day,slots.index(e.slot),e.slot,e.id) for e in entries}
     factors = {}
     results, left = allocate(raw,pos,pools,today,factors)
@@ -183,7 +218,8 @@ def simulate(s, entries, days, slots, swaps=True):
                 stamp = sha256(repr((pos,raw,slot,a,b,[(x['detail'],x['missing']) for x in trial.values()])).encode()).hexdigest()
                 proposals.append(dict(slot=slot,a=a,b=b,reason=', '.join(gain),stamp=stamp,
                                       ids=[e.id for d in (a,b) for e in grouped[slot,d]]))
-    return dict(rows=list(results.values()),soon=sorted(soon),swaps=proposals,
+    return dict(signals=meal_signals(entries, results.values()),
+                rows=list(results.values()),soon=sorted(soon),swaps=proposals,
                 products=products,pools=pools,today=today)
 
 
@@ -223,16 +259,19 @@ def publish(s, forecast):
     for r in forecast['rows']:
         pid, name, unit = r['product_id'], r['ingredient_name'], r['quantity_unit']
         p = forecast['products'].get(pid)
-        prediction = history.snapshot(p,forecast['pools'].get(pid,[]))
+        prediction = history.snapshot(p,forecast['pools'].get(r['pool'],[]))
+        prediction['assumptions'] = r['advice']
         prediction['allocations'] = r['takes']
         obs = history.record(s,assessment,dict(name=name,product_id=pid,quantity=r['quantity'],
             unit=unit,day=str(r['day']),slot=r['slot'],entry=r['entry']),r['decision'],prediction,{})
         if r['decision']=='enough':
             continue
         check = r['decision']=='check'
-        qty = r['quantity'] if check or r['decision']=='review' else r['missing']
+        qty = r['missing'] if r['missing'] > EPS else r['quantity']
         due, advice = schedule[id(r)]
-        key = (pid or normalize(name),unit,due,qty is None,obs.id if check else None)
+        # Each meal retains its own history observation, but compatible checks
+        # share one shopper decision. A check must never absorb a real purchase.
+        key = (pid or normalize(name), unit, due, qty is None, r['pool'] if check else None)
         amount = f'{qty:.4g} {unit}' if qty is not None else 'amount unspecified'
         detail = f"{r['day']:%a %d %b} {r['slot']} · {r['meal']} · {amount} · {r['detail']}"
         if key not in lines:
@@ -259,4 +298,5 @@ def publish(s, forecast):
         s.delete(i)
     s.flush()
     for i in lines.values():
-        s.get(history.Item,i.history_id).result = history.line(i)
+        leader = s.get(history.Item,i.history_id)
+        leader.result = {**leader.result, **history.line(i)}

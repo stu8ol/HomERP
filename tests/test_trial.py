@@ -186,3 +186,19 @@ def test_partial_batch_conversion(db):
     line,=shopping.list_items()
     assert line.quantity==pytest.approx(200)
     assert line.need_on==days[4]
+
+
+def test_slot_signals(db):
+    factory,c=db
+    assert 'class="signal"' not in c.get('/plan').text
+    with factory.begin() as s:
+        s.add_all([meal(0),meal(2),meal(2,2),meal(3,2),
+                   stock(qty=3,use_by_date=days[1]),stock(2,qty=5)])
+    page=c.get('/plan').text
+    assert page.count('class="signal"') == 3
+    for index,status in [(0,'covered'),(2,'short'),(3,'check')]:
+        assert f'day marked {status}' in page
+        assert f'aria-controls="stock-{days[index]}-Dinner"' in page
+    panel=page.split(f'id="stock-{days[2]}-Dinner" hidden>')[1].split('</div>')[0]
+    assert 'Excluded after use-by' in panel and 'unknown date' in panel
+    assert panel.index('Chicken') < panel.index('Bread')

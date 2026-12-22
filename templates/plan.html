@@ -7,6 +7,19 @@
 .line{margin-bottom:10px} .line button{margin-left:6px}
 #editor{scroll-margin-top:10px} #editor select{max-width:100%}
 @media(max-width:540px){.day{grid-template-columns:5.5em 1fr;gap:6px}}
+.day.short{--ink:#ab2626;--wash:#fff3f1}
+.day.check{--ink:#875000;--wash:#fff7e3}
+.day.covered{--ink:#226744;--wash:#eff8f1}
+.day.marked{background:var(--wash);border-left:4px solid var(--ink);padding-inline:8px}
+.day .signal{display:flex;align-items:center;flex-direction:column;background:none;color:var(--ink);font-size:13px;padding:4px 0;min-width:48px;margin-top:4px}
+.signal b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ink);color:white;font-size:21px}
+.signal:focus-visible{outline:3px solid #3061ae}
+.signal[aria-expanded=true] span{text-decoration:underline}
+.stock-notes{grid-column:1/-1;background:white;border-radius:8px;padding:0 12px}
+.stock-notes p{margin:0;padding:10px 0}
+.stock-notes p+p{border-top:1px solid #dae5dd}
+.assumptions{padding:10px 0;border-top:1px solid #dae5dd;font-size:15px}
+.stock-notes small{color:#405548}
 </style>{% include '_navigation.html' %}<main><header><h1>Five-day plan</h1></header>
 {% for category,message in get_flashed_messages(with_categories=true) %}<p class="message {{category}}">{{message}}</p>{% endfor %}
 <form><label>Starting on<input type="date" name="start" value="{{days[0]}}" required></label><button>Show five days</button></form>
@@ -37,13 +50,22 @@
 {% endfor %}
 <details><summary>Meal-by-meal allocation · {{preview.rows|length}} requirements</summary>
 {% for r in preview.rows %}<p><strong>{{r.day.strftime('%a %d')}} · {{r.slot}} · {{r.ingredient_name}}</strong>
-<br>{{r.decision|capitalize}} {% if r.missing %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% endif %}<br>{{r.detail}}</p>{% endfor %}</details>
-<p class="muted">Use-by is a hard limit. Check best-before, estimates and unknown dates. Swaps require coverage for both meals.</p></section>
+<br>{{r.decision|capitalize}} {% if r.missing and r.decision=='buy' %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% endif %}<br>{{r.detail}}</p>{% endfor %}</details>
+<p class="muted">Use-by is a hard limit. Tap a meal light for checks and planning assumptions. Swaps require coverage for both meals.</p></section>
 {% endif %}
 <p>Planning leaves stock unchanged. The shopping list includes every entry in these five days. Rebuilding keeps manual additions and carries over ticks and dates for unchanged plan lines. Sync the phone first.</p>
 <form method="post" action="{{url_for('planner.page',start=days[0])}}"><button name="action" value="shopping" {% if not entries %}disabled{% endif %}>Build shopping list · {{entries|length}} entries</button></form>
 {% for d in days %}<section class="card"><h2>{{d.strftime('%A %d %B')}}</h2>
-{% for slot in slots %}<div class="day"><strong>{{slot}}</strong><div>
+{% for slot in slots %}
+{% set signal = preview.signals.get((d,slot)) if preview else none %}
+{% set panel = 'stock-' ~ d ~ '-' ~ slot %}
+<div class="day{% if signal %} marked {{signal.status}}{% endif %}"><div><strong>{{slot}}</strong>
+{% if signal %}
+{% set icon,label = {'short':('!', 'Short'), 'check':('?', 'Check'), 'covered':('✓','Covered')}[signal.status] %}
+<button class="signal" type="button" aria-controls="{{panel}}" aria-expanded="false"
+ aria-label="{{d.strftime('%a %d %b')}} {{slot}} · {{label}} · stock details">
+<b aria-hidden="true">{{icon}}</b><span>{{label}}</span></button>
+{% endif %}</div><div>
 {% for e in entries if e.day==d and e.slot==slot %}
 {% set key=('recipe-' ~ e.recipe_id) if e.recipe_id else ('product-' ~ e.product_id) %}
 <div class="line">{{names[key]}} · {{'%g'|format(e.amount)}} {{e.unit or '× recipe'}}
@@ -51,8 +73,28 @@
 <form method="post" style="display:inline"><input type="hidden" name="id" value="{{e.id}}">
 <button type="button" onclick="fill('{{d}}','{{slot}}','{{key}}',{{e.amount}},'{{e.unit or ''}}',{{e.id}})">Edit</button>
 <button name="action" value="remove">Remove</button></form></div>{% endfor %}
-<button type="button" onclick="fill('{{d}}','{{slot}}')">+ Add</button></div></div>{% endfor %}</section>{% endfor %}
+<button type="button" onclick="fill('{{d}}','{{slot}}')">+ Add</button></div>
+{% if signal %}
+<div class="stock-notes" id="{{panel}}" hidden>
+{% for r in signal.short + signal.checks %}
+<p><strong>{{r.ingredient_name}} · {% if r.missing and r.decision=='buy' %}{{'%.4g'|format(r.missing)}} {{r.quantity_unit}} short{% else %}Check{% endif %}</strong>
+{% if r.meal %} · {{r.meal}}{% endif %}
+{% if r.missing and 'excluded' in r.risks %}<br>Stock past its use-by date can’t cover this meal.{% endif %}
+<br><small>{{r.detail}}</small></p>
+{% else %}<p>Stock covers all {{signal.covered}} planned requirement{{'s' if signal.covered != 1}} for this meal.</p>{% endfor %}
+{% if signal.assumptions %}
+<details class="assumptions"><summary>Assumptions and advisories · {{signal.assumptions|length}}</summary>
+{% for r in signal.assumptions %}<p><strong>{{r.ingredient_name}}</strong><br><small>{{r.detail}}</small></p>{% endfor %}
+</details>{% endif %}
+</div>{% endif %}</div>{% endfor %}</section>{% endfor %}
 <script>
+document.querySelectorAll('.signal').forEach(button => {
+ button.addEventListener('click', () => {
+   const panel = document.getElementById(button.getAttribute('aria-controls'));
+   panel.hidden = !panel.hidden;
+   button.setAttribute('aria-expanded', String(!panel.hidden));
+ });
+});
 const fields=document.getElementById('entry').elements;
 function refresh(){
  const choice=fields.food.selectedOptions[0], product=fields.food.value.startsWith('product-');

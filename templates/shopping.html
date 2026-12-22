@@ -8,7 +8,10 @@
 {% if loop.first %}<h2>Check before shopping</h2>{% endif %}
 <section class="card" data-check="yes" data-history="{{i.history_id or ''}}">
   <h3>{{i.name}}</h3>
-  <p>You need {{'%.4g'|format(i.quantity)}} {{ {'au_cup':'cup (250 ml)','au_tsp':'tsp','au_tbsp':'tbsp'}.get(i.unit,i.unit or '') }}. {{i.note}}</p>
+  <p>You need {{'%.4g'|format(i.quantity)}} {{ {'au_cup':'cup (250 ml)','au_tsp':'tsp','au_tbsp':'tbsp'}.get(i.unit,i.unit or '') }}.</p>
+  {% if i.note %}{% for note in i.note.split(' | ') %}
+  <p class="muted">{{note}}</p>
+  {% endfor %}{% endif %}
 
   <form method="post"><input type="hidden" name="item_id" value="{{i.id}}">
     <label>Amount to buy ({{i.unit}}, optional)<input name="quantity" type="number" step="any" min="0.000001" placeholder="Leave blank to choose in store"></label>
