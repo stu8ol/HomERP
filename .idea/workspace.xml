@@ -4,17 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Added meal history">
-      <change afterPath="$PROJECT_DIR$/erp/recommendations.py" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/templates/_recommend.html" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/tests/test_recommendations.py" afterDir="false" />
+    <list default="true" id="3273f599-008b-4259-b14d-aceb5a18c1a7" name="Changes" comment="Improving the recommendation engine">
+      <change afterPath="$PROJECT_DIR$/erp/muse.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/tests/test_muse.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/erp/ai.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/ai.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/erp/home.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/home.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sandbox.ipynb" beforeDir="false" afterPath="$PROJECT_DIR$/sandbox.ipynb" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/home.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/home.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/test_meal_history.py" beforeDir="false" afterPath="$PROJECT_DIR$/tests/test_meal_history.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/erp/recommendations.py" beforeDir="false" afterPath="$PROJECT_DIR$/erp/recommendations.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/_recommend.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/_recommend.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -60,8 +57,8 @@
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\tests" />
-      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\erp" />
+      <recent name="C:\Users\stuar\PycharmProjects\HomERP\templates" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP" />
       <recent name="C:\Users\stuar\PycharmProjects\HomERP\static" />
     </key>
@@ -269,7 +266,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797925740201</updated>
     </task>
-    <option name="localTasksCounter" value="24" />
+    <task id="LOCAL-00024" summary="Improving the recommendation engine">
+      <option name="closed" value="true" />
+      <created>1797927783764</created>
+      <option name="number" value="00024" />
+      <option name="presentableId" value="LOCAL-00024" />
+      <option name="project" value="LOCAL" />
+      <updated>1797927783764</updated>
+    </task>
+    <option name="localTasksCounter" value="25" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -296,6 +301,7 @@
     <MESSAGE value="Fixed shopping list check list double up issue" />
     <MESSAGE value="More complete plan functionality. You can now modify objections live from the plan screen." />
     <MESSAGE value="Added meal history" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added meal history" />
+    <MESSAGE value="Improving the recommendation engine" />
+    <option name="LAST_COMMIT_MESSAGE" value="Improving the recommendation engine" />
   </component>
 </project>

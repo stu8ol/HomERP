@@ -7,10 +7,10 @@
 #homer-advice .check{display:flex;align-items:center;gap:9px}
 #homer-advice input[type=checkbox]{width:20px;height:20px;min-height:20px}
 #homer-advice button:disabled{opacity:.65}
-#homer-advice .answer{margin-top:12px;padding:14px;border-radius:11px;background:white}
+#homer-advice .answer{overflow-wrap:anywhere;margin-top:12px;padding:14px;border-radius:11px;background:white}
 #homer-advice h2{margin:6px 0;font-size:19px;line-height:1.3}
 #homer-advice small{color:#47634d}
-#homer-advice .answer a{display:inline-block;margin-top:5px}
+#homer-advice .answer a:not([hidden]){display:inline-block;margin-top:5px}
 #homer-advice .row{flex-wrap:wrap}
 #homer-advice .hide-idea{font-size:14px;background:none;color:#275339;padding:3px 6px;min-height:32px}
 </style>
@@ -25,11 +25,13 @@
 </div>
 <details class="prefs"><summary>Any topic · Local</summary>
 <label>What would help?
-<select>{% for topic in ['']+advice_groups|list %}<option value="{{topic}}">{{ topic or 'Any topic' }}</option>{% endfor %}</select></label>
+<select>{% for topic in ['']+advice_groups|list %}<option value="{{topic}}">{{ topic or 'Any topic' }}</option>{% endfor %}
+<optgroup label="Inspiration" disabled hidden>{% for topic in muse_topics %}<option>{{topic}}</option>{% endfor %}</optgroup>
+</select></label>
 <label class="check"><input type="checkbox">Personalise with AI</label>
 <div class="preferences" hidden>
 <label>Household note (optional)<textarea rows="2" maxlength="350" placeholder="20 minutes, no shopping, something different"></textarea></label>
-<small>Saved on this device. Asking with AI sends this note and a kitchen summary to the configured OpenAI API. Charges may apply. Local ideas ignore this note.</small>
+<small>Saved on this device. Asking with AI sends this note, recent idea titles and a kitchen summary to the configured OpenAI API. Charges may apply. Local ideas ignore this note.</small>
 </div>
 </details>
 </section>
@@ -38,12 +40,15 @@
  const root=document.getElementById('homer-advice'), get=sel=>root.querySelector(sel);
  const button=get('.ask'), caption=get('.ask span'), answer=get('.answer'), status=get('#advice-status');
  const topic=get('select'), ai=get('input'), note=get('textarea'), key='homer.recommend.v1';
- let seen=[], reset=false;
+ let seen=[], titles=[], reset=false;
+ const inspiration=get('optgroup');
  try { const pref=JSON.parse(localStorage.getItem(key)||'{}');ai.checked=pref.ai===true;note.value=pref.note||''; } catch {}
  function update(){
+   if(!ai.checked && topic.selectedOptions[0]?.parentElement===inspiration)topic.value='';
+   inspiration.disabled=inspiration.hidden=!ai.checked;
    get('summary').textContent=(topic.value||'Any topic')+' · '+(ai.checked?'AI':'Local');
    get('.preferences').hidden=!ai.checked;
-   answer.hidden=true; status.textContent='';seen=[];reset=false;caption.textContent='Homer recommends';
+   answer.hidden=true; status.textContent='';seen=[];titles=[];reset=false;caption.textContent='Homer recommends';
  }
  update();
  function changed(){
@@ -53,20 +58,23 @@
  ai.onchange=topic.onchange=note.oninput=changed;
  get('.hide-idea').onclick=()=>{answer.hidden=true;caption.textContent='Homer recommends';status.textContent='';};
  button.onclick=async()=>{
-   if(reset){seen=[];reset=false;}
+   if(reset){seen=[];titles=[];reset=false;}
    for(const input of [button,topic,ai,note])input.disabled=true;
-   status.textContent='Checking your kitchen…';answer.hidden=true;
+   status.textContent=ai.checked?'Homer is consulting the Muse…':'Checking your kitchen…';answer.hidden=true;
    try{
      const r=await fetch({{url_for('home.recommend')|tojson}}, {method:'POST',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify({seen,focus:topic.value,ai:ai.checked,note:ai.checked?note.value:''})});
+       body:JSON.stringify({seen,recent_ideas:ai.checked?titles:[],focus:topic.value,ai:ai.checked,note:ai.checked?note.value:''})});
      if(!r.ok)throw Error();
      const item=await r.json();
      if(item.empty){status.textContent=item.message;caption.textContent='Start again';reset=true;return;}
-     seen.push(item.id);seen=seen.slice(-100);
+     titles.push(item.title);titles=titles.slice(-12);seen.push(item.id);seen=seen.slice(-100);
      get('.tag').textContent=item.group+' · '+item.mode;
      get('h2').textContent=item.title;
      get('.tip').textContent=item.tip;get('.tip').hidden=!item.tip;
-     get('.why').textContent=item.why;
+     get('.why').textContent=item.why;get('.why').hidden=!item.why;
+     get('a').hidden=!item.link;
+     get('a').rel='noreferrer noopener';
+     get('a').target=item.link.startsWith('https://')?'_blank':'_self';
      get('a').href=item.link;get('a').textContent=item.label+' ›';
      caption.textContent='Another idea';answer.hidden=false;
      status.textContent=ai.checked&&!item.tip?'Showing a local idea. Your note was not applied.':'';
